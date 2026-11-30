@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/*
+ * StrengthLog — iron room palette.
+ * Black rubber floor, chalk, and the red of a 25 kg competition plate.
+ */
+:root {
+  --bg: #0b0b0c;
+  --surface: #141416;
+  --surface-2: #1b1b1e;
+  --surface-3: #242428;
+  --line: #2b2b30;
+  --chalk: #f1ebdf;
+  --chalk-2: #b3ada2;
+  --chalk-3: #7a756d;
+  --red: #e0262f;
+  --red-press: #b91d25;
+  --red-ink: #ff5a52;
+  --red-wash: rgb(224 38 47 / 0.14);
+  --amber: #f2b632;
+  --amber-wash: rgb(242 182 50 / 0.12);
+  --green: #3fb36b;
+  --blue: #2f63d6;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tabbar-h: 64px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-chalk: var(--chalk);
+  --color-chalk-2: var(--chalk-2);
+  --color-chalk-3: var(--chalk-3);
+  --color-red: var(--red);
+  --color-red-press: var(--red-press);
+  --color-red-ink: var(--red-ink);
+  --color-amber: var(--amber);
+  --color-green: var(--green);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--chalk);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+::selection {
+  background: var(--red);
+  color: var(--chalk);
+}
+
+:focus-visible {
+  outline: 2px solid var(--red-ink);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pressable: physical push on touch */
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+.press:active {
+  transform: scale(0.96);
+}
+
+.scroll-area {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroll-area::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Exercise demo figure (SVG rig) */
+.fx-body {
+  stroke: var(--chalk);
+}
+.fx-far {
+  stroke: #6e6a63;
+}
+.fx-head {
+  fill: var(--chalk);
+}
+.fx-hand {
+  fill: var(--chalk);
+}
+.fx-torso {
+  fill: var(--chalk);
+}
+.fx-ground {
+  stroke: var(--line);
+}
+.fx-steel {
+  stroke: #8d9296;
+}
+.fx-cable {
+  stroke: #8d9296;
+  stroke-dasharray: 0;
+}
+.fx-frame {
+  stroke: #3a3a40;
+}
+.fx-frame-fill {
+  fill: #303036;
+}
+.fx-plate {
+  fill: var(--red);
+}
+.fx-plate-ring {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.28);
+  stroke-width: 1.4;
+}
+.fx-hub {
+  fill: #c9cdd1;
+}
+.fx-pad {
+  fill: #4a4a52;
+}
+.fx-db {
+  fill: #3d3f44;
+  stroke: #8d9296;
+  stroke-width: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+}

@@ -1,0 +1,127 @@
+import { RULES, type SetPrescription } from "./program-data";
+
+export interface LoggedSet {
+  date: string;
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+}
+
+export const roundTo = (kg: number, step = 2.5) => Math.round(kg / step) * step;
+
+/** Epley estimated 1RM */
+export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+export interface Suggestion {
+  /** suggested weight per set (index = set number − 1) */
+  weights: (number | null)[];
+  /** why: shown under the number */
+  reason: "first" | "progress" | "repeat" | "deload";
+  /** the increment applied, when progressing */
+  delta?: number;
+  /** what was hit last time on set 1 */
+  last?: { weightKg: number; reps: number; date: string };
+}
+
+/**
+ * Progression rule from the program:
+ * add 2.5 kg (upper) / 5 kg (lower) to the top set once the top of the rep range is hit
+ * 2 sessions in a row; otherwise repeat. Back-off sets sit ~12.5% under the top set.
+ * Straight-set exercises progress when every set hit the top of the range, twice running.
+ */
+export function suggest(
+  sets: SetPrescription[],
+  history: LoggedSet[], // this exercise on this program day, any order
+  bodyPart: string,
+  opts: { deload?: boolean; fallback?: LoggedSet | null } = {},
+): Suggestion {
+  const byDate = new Map<string, LoggedSet[]>();
+  for (const h of history) {
+    const arr = byDate.get(h.date) ?? [];
+    arr.push(h);
+    byDate.set(h.date, arr);
+  }
+  const sessions = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, s]) => ({ date, sets: s.sort((x, y) => x.setNumber - y.setNumber) }));
+
+  const hasTop = sets[0]?.kind === "top";
+  const inc = bodyPart === "lower" ? RULES.incrementLower : RULES.incrementUpper;
+  const first = sessions[0]?.sets.find((s) => s.setNumber === 1) ?? sessions[0]?.sets[0];
+
+  let base: number | null = null;
+  let reason: Suggestion["reason"] = "first";
+  let delta: number | undefined;
+
+  if (first) {
+    base = first.weightKg;
+    reason = "repeat";
+    const hitTop = (session: (typeof sessions)[number]) => {
+      if (hasTop) {
+        const top = session.sets.find((s) => s.setNumber === 1);
+        return !!top && top.reps >= sets[0].repMax && top.weightKg >= (first?.weightKg ?? 0);
+      }
+      const done = session.sets.filter((s) => s.setNumber <= sets.length);
+      return done.length >= sets.length && done.every((s, i) => s.reps >= sets[i].repMax && s.weightKg >= (first?.weightKg ?? 0));
+    };
+    const recent = sessions.slice(0, RULES.sessionsToProgress);
+    if (recent.length === RULES.sessionsToProgress && recent.every(hitTop)) {
+      // Only progress once per streak: if the weight already went up between those sessions, it's fresh.
+      const weights = recent.map((r) => r.sets.find((s) => s.setNumber === 1)?.weightKg ?? 0);
+      if (weights.every((w) => w === weights[0])) {
+        base = first.weightKg + inc;
+        reason = "progress";
+        delta = inc;
+      }
+    }
+  } else if (opts.fallback) {
+    base = opts.fallback.weightKg;
+    reason = "repeat";
+  }
+
+  if (base != null && opts.deload) {
+    base = roundTo(base * RULES.deloadFactor);
+    reason = "deload";
+    delta = undefined;
+  }
+
+  const weights = sets.map((p, i) => {
+    if (base == null) return null;
+    if (hasTop && p.kind === "backoff") return Math.max(0, roundTo(base * RULES.backoffFactor));
+    if (!hasTop && i > 0) {
+      // straight sets: keep what was used last time for that set when repeating
+      const prev = sessions[0]?.sets.find((s) => s.setNumber === i + 1);
+      if (reason === "repeat" && prev) return prev.weightKg;
+    }
+    return base;
+  });
+
+  return {
+    weights,
+    reason,
+    delta,
+    last: first ? { weightKg: first.weightKg, reps: first.reps, date: sessions[0].date } : undefined,
+  };
+}
+
+/** Plates per side for a 20 kg bar, from heaviest. Competition colours. */
+export const PLATES = [
+  { kg: 25, color: "#d7262e", h: 1, w: 7 },
+  { kg: 20, color: "#2457c5", h: 1, w: 6.5 },
+  { kg: 15, color: "#e9b824", h: 0.9, w: 6 },
+  { kg: 10, color: "#2f9a4f", h: 0.8, w: 5.5 },
+  { kg: 5, color: "#ece6da", h: 0.62, w: 4.5 },
+  { kg: 2.5, color: "#1c1d1f", h: 0.52, w: 4 },
+  { kg: 1.25, color: "#9aa0a6", h: 0.45, w: 3.2 },
+] as const;
+
+export function platesPerSide(total: number, bar = 20) {
+  let rem = (total - bar) / 2;
+  const out: (typeof PLATES)[number][] = [];
+  if (rem <= 0) return out;
+  for (const p of PLATES) {
+    while (rem >= p.kg - 1e-6 && out.length < 12) {
+      out.push(p);
+      rem -= p.kg;
+    }
+  }
+  return out;
+}

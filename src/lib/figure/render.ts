@@ -1,0 +1,89 @@
+import { GROUND, solve, lerpPose, dir, type Vec, type Joints } from "./rig";
+import type { Motion, Shape } from "./motions";
+
+const f = (n: number) => n.toFixed(1);
+const pl = (pts: Vec[]) => pts.map((p) => `${f(p[0])},${f(p[1])}`).join(" ");
+
+const limb = (pts: Vec[], w: number, cls: string) =>
+  `<polyline points="${pl(pts)}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" class="${cls}"/>`;
+
+function shape(s: Shape): string {
+  switch (s.k) {
+    case "plate":
+      return s.r > 6
+        ? `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="fx-plate"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${(s.r * 0.62).toFixed(1)}" class="fx-plate-ring"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="2.4" class="fx-hub"/>`
+        : `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="fx-pad"/>`;
+    case "db": {
+      const [x, y] = s.c;
+      return s.vertical
+        ? `<rect x="${f(x - 4.5)}" y="${f(y - 11)}" width="9" height="6" rx="1.5" class="fx-db"/><rect x="${f(x - 4.5)}" y="${f(y + 5)}" width="9" height="6" rx="1.5" class="fx-db"/><line x1="${f(x)}" y1="${f(y - 6)}" x2="${f(x)}" y2="${f(y + 6)}" class="fx-steel" stroke-width="2.4"/>`
+        : `<rect x="${f(x - 11)}" y="${f(y - 4.5)}" width="6" height="9" rx="1.5" class="fx-db"/><rect x="${f(x + 5)}" y="${f(y - 4.5)}" width="6" height="9" rx="1.5" class="fx-db"/><line x1="${f(x - 6)}" y1="${f(y)}" x2="${f(x + 6)}" y2="${f(y)}" class="fx-steel" stroke-width="2.4"/>`;
+    }
+    case "line":
+      return `<line x1="${f(s.a[0])}" y1="${f(s.a[1])}" x2="${f(s.b[0])}" y2="${f(s.b[1])}" stroke-width="${s.w ?? 3}" stroke-linecap="round" class="fx-${s.tone ?? "steel"}"/>`;
+    case "rect":
+      if (!s.w || !s.h) return "";
+      return `<rect x="${f(s.x)}" y="${f(s.y)}" width="${s.w}" height="${s.h}" rx="2" class="fx-frame-fill"${
+        s.rot ? ` transform="rotate(${s.rot} ${s.cx ?? s.x} ${s.cy ?? s.y})"` : ""
+      }/>`;
+  }
+}
+
+function sideFigure(j: Joints, m: Motion): string {
+  const out: string[] = [];
+  out.push(`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`);
+  if (m.behind) out.push(...m.behind(j).map(shape));
+  // far limbs
+  out.push(limb(j.legF, 7.5, "fx-far"));
+  out.push(limb(j.armF, 6.5, "fx-far"));
+  // torso + head
+  out.push(limb([j.hip, j.shoulder], 13, "fx-body"));
+  out.push(limb([j.shoulder, j.neck], 6, "fx-body"));
+  out.push(`<circle cx="${f(j.head[0])}" cy="${f(j.head[1])}" r="8.5" class="fx-head"/>`);
+  // near leg
+  out.push(limb(j.legN, 8, "fx-body"));
+  if (m.front) out.push(...m.front(j).map(shape));
+  // near arm last so the grip reads on top of the bar
+  out.push(limb(j.armN, 7, "fx-body"));
+  out.push(`<circle cx="${f(j.armN[2][0])}" cy="${f(j.armN[2][1])}" r="3.6" class="fx-hand"/>`);
+  return out.join("");
+}
+
+/** front view: used for lateral raises — symmetric arms from both shoulders */
+function frontFigure(j: Joints, armAngle: number, foreAngle: number): string {
+  const cx = 120;
+  const hipY = 73;
+  const shY = hipY - 40;
+  const out: string[] = [`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`];
+  const legs: [Vec, Vec][] = [
+    [[cx - 7, hipY], [cx - 10, 136]],
+    [[cx + 7, hipY], [cx + 10, 136]],
+  ];
+  legs.forEach(([a, b]) => out.push(limb([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], 8.5, "fx-body")));
+  out.push(`<rect x="${cx - 13}" y="${shY - 2}" width="26" height="${hipY - shY + 6}" rx="9" class="fx-torso"/>`);
+  out.push(limb([[cx, shY], [cx, shY - 6]], 6, "fx-body"));
+  out.push(`<circle cx="${cx}" cy="${shY - 15}" r="8.5" class="fx-head"/>`);
+  for (const side of [-1, 1]) {
+    const sh: Vec = [cx + side * 15, shY + 2];
+    const d1 = dir(armAngle);
+    const d2 = dir(foreAngle);
+    const el: Vec = [sh[0] + side * -d1[0] * 24, sh[1] + d1[1] * 24];
+    const hd: Vec = [el[0] + side * -d2[0] * 22, el[1] + d2[1] * 22];
+    out.push(limb([sh, el, hd], 7, "fx-body"));
+    out.push(
+      `<rect x="${f(hd[0] - 4.5)}" y="${f(hd[1] - 9)}" width="9" height="6" rx="1.5" class="fx-db"/><rect x="${f(hd[0] - 4.5)}" y="${f(hd[1] + 3)}" width="9" height="6" rx="1.5" class="fx-db"/>`,
+    );
+  }
+  void j;
+  return out.join("");
+}
+
+export function renderFrame(m: Motion, t: number): string {
+  const pose = lerpPose(m.a, m.b, t);
+  const j = solve(pose);
+  if (m.frontView) {
+    const a = pose.armN.a ?? [0, 0];
+    return frontFigure(j, a[0], a[1]);
+  }
+  return sideFigure(j, m);
+}
