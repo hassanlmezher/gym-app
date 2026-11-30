@@ -12,7 +12,6 @@ import { haptic } from "@/lib/haptics";
 import { addDays, daysBetween, localISODate, shortDate, weekStart, dayShort } from "@/lib/dates";
 import { RULES } from "@/lib/program-data";
 import { useToast } from "./toast";
-import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -262,7 +261,6 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
                 role="tab"
                 aria-selected={range === r}
                 onClick={() => {
-                  sfx("tap");
                   setRange(r);
                 }}
                 className={`press h-9 min-w-12 rounded-lg px-3 text-[13px] font-bold ${range === r ? "bg-surface-3 text-chalk" : "text-chalk-3"}`}

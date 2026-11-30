@@ -9,7 +9,6 @@ import { LiftDemo } from "./lift-demo";
 import { IconTrophy, IconChevronDown } from "./icons";
 import { dayShort, shortDate } from "@/lib/dates";
 import { fmtKg } from "./exercise-sheet";
-import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -69,7 +68,6 @@ export function HistoryScreen({ prs, sessions }: { prs: LiftPR[]; sessions: Sess
             <button
               key={p.slug}
               onClick={() => {
-                sfx("tap");
                 setSel(p.slug);
               }}
               aria-pressed={on}
@@ -121,7 +119,7 @@ export function HistoryScreen({ prs, sessions }: { prs: LiftPR[]; sessions: Sess
           const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0);
           return (
             <li key={id} className="stagger-in overflow-hidden rounded-3xl bg-surface">
-              <button onClick={() => { sfx("tap"); setOpen(isOpen ? null : id); }} aria-expanded={isOpen} className="press flex w-full items-center gap-3 p-4 text-left">
+              <button onClick={() => { setOpen(isOpen ? null : id); }} aria-expanded={isOpen} className="press flex w-full items-center gap-3 p-4 text-left">
                 <div className="w-11 text-center">
                   <div className="text-[11px] font-bold text-chalk-3 uppercase">{dayShort(s.date)}</div>
                   <div className="font-display text-[24px] leading-none font-extrabold tnum">{Number(s.date.slice(8))}</div>

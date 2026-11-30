@@ -7,7 +7,6 @@ import { AB_DAYS, type AbKey } from "@/lib/program-data";
 import { LiftDemo } from "./lift-demo";
 import { IconCheck, IconChevronDown, IconChevronRight, IconUndo } from "./icons";
 import { haptic } from "@/lib/haptics";
-import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -167,7 +166,6 @@ export function AbSheet({
             <button
               onClick={() => {
                 haptic("thud");
-                sfx("exercise");
                 onDone();
                 setTimeout(close, 650);
               }}

@@ -86,7 +86,6 @@ export function ExerciseSheet({
   onClose,
   nextName,
   onNext,
-  othersDone,
 }: {
   slot: SlotView;
   logged: LoggedMap;
@@ -95,8 +94,6 @@ export function ExerciseSheet({
   onClose: () => void;
   nextName?: string;
   onNext?: () => void;
-  /** every other exercise of the day is already complete */
-  othersDone: boolean;
 }) {
   const { exercise: ex, sets, suggestion } = slot;
   const barbell = BARBELL.has(ex.pattern);
@@ -215,7 +212,6 @@ export function ExerciseSheet({
 
   const select = (i: number) => {
     haptic();
-    sfx("tap");
     setActive(i);
     setEditing(false);
   };
@@ -236,7 +232,7 @@ export function ExerciseSheet({
     if (btn) gsap.fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.45, ease: "elastic.out(1, 0.45)" });
 
     const nextOpen = sets.findIndex((_, i) => i !== active && !logged[i + 1]);
-    sfx(nextOpen !== -1 || isLogged ? "set" : othersDone ? "workout" : "exercise");
+    sfx("set");
     if (nextOpen !== -1) {
       startRest(prescription.restSec, `${ex.name} · next: set ${nextOpen + 1}`);
       setTimeout(() => setActive(nextOpen), 380);
@@ -428,7 +424,6 @@ export function ExerciseSheet({
               <button
                 onClick={() => {
                   haptic();
-                  sfx("tap");
                   onNext();
                 }}
                 className="press flex h-16 flex-1 items-center justify-center gap-2 rounded-2xl bg-chalk font-display text-[20px] font-extrabold tracking-wide text-bg uppercase"

@@ -9,7 +9,6 @@ import { IconBody, IconHistory, IconSettings, IconToday, IconWifiOff } from "./i
 import { RestTimerProvider, useRest, fmtClock } from "./rest-timer";
 import { ToastProvider, useToast } from "./toast";
 import { flushOutbox, onOutboxChange, pendingCount } from "@/lib/client-api";
-import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -57,7 +56,6 @@ function TabBar() {
             href={href}
             prefetch
             aria-current={i === active ? "page" : undefined}
-            onClick={() => i !== active && sfx("tap")}
             className={`press flex flex-col items-center justify-center gap-1 text-[11px] font-semibold tracking-wide uppercase ${
               i === active ? "text-chalk" : "text-chalk-3"
             }`}
@@ -101,11 +99,11 @@ function RestPill() {
           </div>
           <div className="relative font-display text-[30px] leading-none font-bold tnum">{fmtClock(remaining)}</div>
           {!done && (
-            <button onClick={() => { sfx("tap"); add(30); }} className="press relative h-10 shrink-0 rounded-xl bg-surface px-2.5 font-display text-[15px] font-bold">
+            <button onClick={() => { add(30); }} className="press relative h-10 shrink-0 rounded-xl bg-surface px-2.5 font-display text-[15px] font-bold">
               +30
             </button>
           )}
-          <button onClick={() => { sfx("tap"); stop(); }} className="press relative h-10 shrink-0 rounded-xl bg-surface px-2.5 font-display text-[15px] font-bold uppercase">
+          <button onClick={() => { stop(); }} className="press relative h-10 shrink-0 rounded-xl bg-surface px-2.5 font-display text-[15px] font-bold uppercase">
             {done ? "OK" : "Skip"}
           </button>
         </div>

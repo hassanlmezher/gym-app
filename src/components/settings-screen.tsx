@@ -6,7 +6,7 @@ import { mutate, ApiError } from "@/lib/client-api";
 import { useToast } from "./toast";
 import { RULES } from "@/lib/program-data";
 import { daysBetween, longDate } from "@/lib/dates";
-import { sfx, setSoundEnabled, soundEnabled } from "@/lib/sound";
+import { setSoundEnabled, soundEnabled } from "@/lib/sound";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -37,7 +37,6 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
   const save = async (patch: { programStart?: string; meetDate?: string | null }) => {
     try {
       await mutate("/api/settings", "POST", patch);
-      sfx("tap");
       toast({ text: "Saved" });
       router.refresh();
     } catch (e) {
@@ -74,7 +73,7 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
       </section>
 
       <section className="mt-3 overflow-hidden rounded-3xl bg-surface">
-        <Row label="Sound effects" hint="Timer beeps and set cues. Follows the silent switch.">
+        <Row label="Sound effects" hint="Unlock and set confirm. Follows the silent switch.">
           <button
             role="switch"
             aria-checked={sound}
@@ -83,7 +82,6 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
               const next = !sound;
               setSoundEnabled(next);
               setSound(next);
-              if (next) sfx("tap");
             }}
             className={`press relative h-9 w-16 shrink-0 rounded-full transition-colors duration-200 ${sound ? "bg-red" : "bg-surface-3"}`}
           >
