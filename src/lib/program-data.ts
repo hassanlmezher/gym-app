@@ -136,7 +136,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     split: "Legs",
     focus: "Squat Day",
     slots: [
-      { exercise: "squat", sets: [...s("top", 1, 2, 3, 300), ...s("backoff", 3, 5, 7, 240)] },
+      { exercise: "squat", sets: [...s("top", 1, 2, 3, 300), ...s("backoff", 2, 5, 7, 240)] },
       { exercise: "rdl", sets: s("work", 3, 8, 10, 180) },
       { exercise: "leg-press", sets: s("work", 3, 10, 12, 180) },
       { exercise: "seated-leg-curl", sets: s("work", 3, 12, 15, 120) },
