@@ -12,7 +12,7 @@ import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, primeAudio, fmtClock } from "./rest-timer";
 import { haptic } from "@/lib/haptics";
-import type { SlotView } from "@/lib/views";
+import type { SlotView } from "@/lib/queries";
 import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);

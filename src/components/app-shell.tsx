@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { IconBody, IconHistory, IconSettings, IconToday, IconWifiOff } from "./icons";
 import { RestTimerProvider, useRest, fmtClock } from "./rest-timer";
-import { ToastProvider } from "./toast";
-import { useLocalState } from "./local-screens";
+import { ToastProvider, useToast } from "./toast";
+import { flushOutbox, onOutboxChange, pendingCount } from "@/lib/client-api";
 import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
@@ -114,41 +114,52 @@ function RestPill() {
   );
 }
 
-/** Shows what is still waiting to reach the database. */
+/** Replays queued offline writes when the connection returns. */
 function Connectivity() {
-  const { pending, failed, locked } = useLocalState();
   const [offline, setOffline] = useState(false);
+  const [pending, setPending] = useState(0);
+  const toast = useToast();
+  const router = useRouter();
 
   useEffect(() => {
-    const check = () => setOffline(!navigator.onLine);
-    check();
-    window.addEventListener("online", check);
-    window.addEventListener("offline", check);
-    return () => {
-      window.removeEventListener("online", check);
-      window.removeEventListener("offline", check);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- connectivity is only known on the client
+    setOffline(!navigator.onLine);
+    setPending(pendingCount());
+    const off = onOutboxChange(setPending);
+    const sync = async () => {
+      setOffline(false);
+      const n = await flushOutbox();
+      if (n > 0) {
+        toast({ text: `Synced ${n} offline ${n === 1 ? "entry" : "entries"}` });
+        router.refresh();
+      }
     };
-  }, []);
+    const down = () => setOffline(true);
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", down);
+    if (navigator.onLine && pendingCount()) void sync();
+    // iOS doesn't always fire "online" for a home-screen app: retry when it comes back to the foreground and every 30 s.
+    const vis = () => document.visibilityState === "visible" && pendingCount() && void sync();
+    document.addEventListener("visibilitychange", vis);
+    const iv = setInterval(() => pendingCount() && navigator.onLine && void sync(), 30_000);
+    return () => {
+      document.removeEventListener("visibilitychange", vis);
+      clearInterval(iv);
+      off();
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", down);
+    };
+  }, [toast, router]);
 
-  if (!offline && !pending && !locked && !failed) return null;
-  const label = locked && !offline ? "Tap to unlock and sync" : offline ? "Offline" : pending ? "Syncing" : `${failed} not accepted · see Settings`;
-  const className = "fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-amber px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-bg";
-  const style = { top: "calc(var(--safe-top) + 6px)" };
-  const content = (
-    <>
+  if (!offline && !pending) return null;
+  return (
+    <div
+      className="fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-amber px-3 py-1 text-[12px] font-semibold text-bg"
+      style={{ top: "calc(var(--safe-top) + 6px)" }}
+    >
       <IconWifiOff size={14} />
-      {label}
-      {pending > 0 && ` · ${pending} saved on phone`}
-    </>
-  );
-  // a full page load, so the lock screen is fetched from the server
-  return locked && !offline ? (
-    <button className={className} style={style} onClick={() => window.location.assign("/lock")}>
-      {content}
-    </button>
-  ) : (
-    <div className={className} style={style}>
-      {content}
+      {offline ? "Offline" : "Syncing"}
+      {pending > 0 && ` · ${pending} to sync`}
     </div>
   );
 }

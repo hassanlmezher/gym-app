@@ -1,8 +1,15 @@
-import { LocalSettings } from "@/components/local-screens";
+import { SettingsScreen } from "@/components/settings-screen";
+import { getSettings, programWeek } from "@/lib/queries";
+import { todayISO } from "@/lib/api";
 
 export const metadata = { title: "Settings · StrengthLog" };
 
-// A static shell: the data comes from the phone, so the page opens without a connection.
-export default function SettingsPage() {
-  return <LocalSettings />;
+export default async function SettingsPage() {
+  const [settings, today] = await Promise.all([getSettings(), todayISO()]);
+  const start = settings?.programStart ?? today;
+  const { week, deload } = programWeek(start, today);
+  return <SettingsScreen programStart={start} meetDate={settings?.meetDate ?? null} today={today} week={week} deload={deload} />;
 }
+
+// Always fresh from the database: this is a live log, never a build-time snapshot.
+export const dynamic = "force-dynamic";
