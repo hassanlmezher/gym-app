@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StrengthLog
 
-## Getting Started
+Personal training companion for the **Beast Powerlifting Program**. One user, passcode-locked, installable on iPhone as a full-screen app, free to run.
 
-First, run the development server:
+Live: https://strengthlog-one.vercel.app
+
+## What it does
+
+- **Today** opens on today's split (Mon Push · Tue Pull · Wed Legs · Thu Rest · Fri Upper · Sat Lower · Sun Rest) with sets, reps and rest built in. The week strip previews other days.
+- **Logging**: tap a lift → animated demo, set chips, big weight/reps steppers (hold to accelerate), plates-per-side for barbell lifts, rest timer with chime.
+- **Progression**: top set +2.5 kg (upper) / +5 kg (lower) after hitting the top of the rep range 2 sessions running; back-offs ~12.5% lighter; every 6th week deloads (−20%, one set fewer).
+- **Body**: one-tap weigh-in, 7-day average trend, flag when gaining >1%/week for 3 weeks.
+- **Abs**: A → B → C rotation advances when you mark the circuit done.
+- **History**: PR board (squat, bench, deadlift, weighted pull-up) with e1RM trend, past sessions.
+- **Offline**: service worker caches the app; sets logged offline queue on the phone and sync later.
+
+The program content lives in `src/lib/program-data.ts` (transcribed from the program doc). Exercise animations are a small 2D rig in `src/lib/figure/`.
+
+## Stack
+
+Next.js 16 (App Router) · Drizzle ORM · Neon Postgres (free plan) · Vercel Hobby · GSAP · React Bits (Counter, ClickSpark).
+
+## Local dev
 
 ```bash
+cp .env.example .env.local   # point DATABASE_URL at a local Postgres
+npm install
+npm run db:setup             # migrate + seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Production
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Neon was added through the Vercel Marketplace (free plan), which sets `DATABASE_URL` / `DATABASE_URL_UNPOOLED`. `APP_PASSCODE` (digits) and `AUTH_SECRET` are Vercel env vars.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+After a schema change: `npm run db:generate`, then run `npm run db:migrate` with the production `DATABASE_URL_UNPOOLED` exported, then `vercel deploy --prod`.
 
-## Learn More
+Change the passcode: `vercel env rm APP_PASSCODE production`, `vercel env add APP_PASSCODE production`, redeploy. Changing it signs the phone out.
 
-To learn more about Next.js, take a look at the following resources:
+## Install on iPhone
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Safari → open the live URL → Share → **Add to Home Screen** → Add. Launch from the icon (full-screen, works offline), enter the passcode once.

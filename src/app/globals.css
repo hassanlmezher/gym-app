@@ -96,14 +96,14 @@ button {
 }
 
 /* Pressable: physical push on touch */
+/* uses the standalone `scale` property so it never fights GSAP, which owns `transform` */
 .press {
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms var(--ease-out),
-    opacity 160ms var(--ease-out);
+    scale 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
 }
 .press:active {
-  transform: scale(0.96);
+  scale: 0.96;
 }
 
 .scroll-area {
@@ -125,6 +125,9 @@ button {
 /* Exercise demo figure (SVG rig) */
 .fx-body {
   stroke: var(--chalk);
+}
+.fx-outline {
+  stroke: #0b0b0c;
 }
 .fx-far {
   stroke: #6e6a63;
@@ -151,6 +154,10 @@ button {
 .fx-frame {
   stroke: #3a3a40;
 }
+.fx-pad {
+  stroke: #4a4a54;
+  fill: #4a4a54;
+}
 .fx-frame-fill {
   fill: #303036;
 }
@@ -165,9 +172,6 @@ button {
 .fx-hub {
   fill: #c9cdd1;
 }
-.fx-pad {
-  fill: #4a4a52;
-}
 .fx-db {
   fill: #3d3f44;
   stroke: #8d9296;
@@ -176,6 +180,6 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .press:active {
-    transform: none;
+    scale: none;
   }
 }

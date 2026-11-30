@@ -10,9 +10,9 @@ const limb = (pts: Vec[], w: number, cls: string) =>
 function shape(s: Shape): string {
   switch (s.k) {
     case "plate":
-      return s.r > 6
-        ? `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="fx-plate"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${(s.r * 0.62).toFixed(1)}" class="fx-plate-ring"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="2.4" class="fx-hub"/>`
-        : `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="fx-pad"/>`;
+      return `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="fx-plate"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${(s.r * 0.62).toFixed(1)}" class="fx-plate-ring"/><circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${Math.max(1.6, s.r * 0.16).toFixed(1)}" class="fx-hub"/>`;
+    case "dot":
+      return `<circle cx="${f(s.c[0])}" cy="${f(s.c[1])}" r="${s.r}" class="${s.tone === "pad" ? "fx-pad" : "fx-hub"}"/>`;
     case "db": {
       const [x, y] = s.c;
       return s.vertical
@@ -31,7 +31,7 @@ function shape(s: Shape): string {
 
 function sideFigure(j: Joints, m: Motion): string {
   const out: string[] = [];
-  out.push(`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`);
+  if (!m.noGround) out.push(`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`);
   if (m.behind) out.push(...m.behind(j).map(shape));
   // far limbs
   out.push(limb(j.legF, 7.5, "fx-far"));
@@ -40,10 +40,12 @@ function sideFigure(j: Joints, m: Motion): string {
   out.push(limb([j.hip, j.shoulder], 13, "fx-body"));
   out.push(limb([j.shoulder, j.neck], 6, "fx-body"));
   out.push(`<circle cx="${f(j.head[0])}" cy="${f(j.head[1])}" r="8.5" class="fx-head"/>`);
-  // near leg
+  // near leg (dark outline keeps it readable where it crosses the body)
+  out.push(limb(j.legN, 11, "fx-outline"));
   out.push(limb(j.legN, 8, "fx-body"));
   if (m.front) out.push(...m.front(j).map(shape));
   // near arm last so the grip reads on top of the bar
+  out.push(limb(j.armN, 10.5, "fx-outline"));
   out.push(limb(j.armN, 7, "fx-body"));
   out.push(`<circle cx="${f(j.armN[2][0])}" cy="${f(j.armN[2][1])}" r="3.6" class="fx-hand"/>`);
   return out.join("");
@@ -78,10 +80,46 @@ function frontFigure(j: Joints, armAngle: number, foreAngle: number): string {
   return out.join("");
 }
 
+/** front view: seated V, shoulders rotate side to side, hands touch the floor on each side */
+function russianTwist(t: number): string {
+  const s = t * 2 - 1; // −1 left … +1 right
+  const e = Math.sign(s) * Math.pow(Math.abs(s), 0.8);
+  const out: string[] = [`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`];
+  const hipY = 128;
+  // torso leaning back, shoulders rotate (foreshortened line + shift toward the twist)
+  const cx = 120 + e * 7;
+  const shY = 88;
+  const half = 15 * (1 - Math.abs(e) * 0.45);
+  const lift = e * 4;
+  const shL: Vec = [cx - half, shY + lift];
+  const shR: Vec = [cx + half, shY - lift];
+  out.push(`<polygon points="${pl([[114, hipY + 2], [126, hipY + 2], shR, shL])}" class="fx-torso" stroke="var(--chalk)" stroke-width="5" stroke-linejoin="round"/>`);
+  out.push(limb([[cx, shY], [cx + e * 2, shY - 6]], 6, "fx-body"));
+  out.push(`<circle cx="${f(cx + e * 4)}" cy="${shY - 15}" r="8.5" class="fx-head"/>`);
+  // knees come up toward the viewer, in front of the torso; feet hover off the floor
+  for (const [hx0, kx, fx] of [[113, 101, 96], [127, 139, 144]] as const) {
+    const leg: Vec[] = [[hx0, hipY], [kx, 106], [fx, 122]];
+    out.push(limb(leg, 12, "fx-outline"));
+    out.push(limb(leg, 8.5, "fx-far"));
+    out.push(`<line x1="${fx}" y1="122" x2="${fx + (fx < 120 ? -4 : 4)}" y2="129" stroke-width="7" stroke-linecap="round" class="fx-far"/>`);
+  }
+  // clasped hands sweep across, touching the floor beside the hip at each end
+  const hx = 120 + e * 36;
+  const hy = 134 - (1 - Math.abs(e)) * 28;
+  const elbowOut = (a: Vec): Vec => [(a[0] + hx) / 2 + (a[0] < cx ? -4 : 4), (a[1] + hy) / 2 + 3];
+  for (const sh of [shL, shR]) {
+    out.push(limb([sh, elbowOut(sh), [hx, hy]], 10.5, "fx-outline"));
+    out.push(limb([sh, elbowOut(sh), [hx, hy]], 7, "fx-body"));
+  }
+  out.push(`<circle cx="${f(hx)}" cy="${f(hy)}" r="4.2" class="fx-hand"/>`);
+  return out.join("");
+}
+
 export function renderFrame(m: Motion, t: number): string {
+  if (m.custom === "russian-twist") return russianTwist(t);
   const pose = lerpPose(m.a, m.b, t);
   const j = solve(pose);
-  if (m.frontView) {
+  if (m.custom === "lateral-raise") {
     const a = pose.armN.a ?? [0, 0];
     return frontFigure(j, a[0], a[1]);
   }

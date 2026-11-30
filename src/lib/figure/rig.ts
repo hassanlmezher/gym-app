@@ -28,8 +28,15 @@ export interface Limb {
   f?: Vec;
   /** FK: absolute angles [upper, lower] */
   a?: Vec;
+  /** target as a world-space offset from the root joint (shoulder for arms, hip for legs) */
+  s?: Vec;
   /** preferred direction the middle joint (elbow/knee) bulges toward */
   p?: Vec;
+  /** press mode: hand position relative to the shoulder with the forearm kept vertical under it
+   *  (elbow straight below the hand); the upper arm takes whatever side-view length that gives */
+  v?: Vec;
+  /** side-view foreshortening of the upper segment (an elbow flared out to the side looks shorter), 0–1 */
+  k?: number;
 }
 
 export interface Pose {
@@ -92,9 +99,17 @@ export function frame(torsoDir: Vec, f: Vec): Vec {
   return add(mul(torsoDir, f[0]), mul(perp, f[1]));
 }
 
-function solveLimb(root: Vec, limb: Limb, l1: number, l2: number, torsoDir: Vec, defPrefer: Vec): [Vec, Vec, Vec] {
+function solveLimb(root: Vec, limb: Limb, L1: number, l2: number, torsoDir: Vec, defPrefer: Vec): [Vec, Vec, Vec] {
+  const l1 = L1 * (limb.k ?? 1);
   if (limb.a) return fk(root, limb.a, l1, l2);
-  const target = limb.t ?? add(root, frame(torsoDir, limb.f ?? [0, 0]));
+  if (limb.v) {
+    const handPt = add(root, limb.v);
+    let elbow: Vec = [handPt[0], handPt[1] + l2];
+    const d = len(sub(elbow, root));
+    if (d > L1) elbow = add(root, mul(sub(elbow, root), L1 / d));
+    return [root, elbow, handPt];
+  }
+  const target = limb.t ?? (limb.s ? add(root, limb.s) : add(root, frame(torsoDir, limb.f ?? [0, 0])));
   return ik(root, target, l1, l2, limb.p ?? defPrefer);
 }
 
@@ -133,7 +148,15 @@ const lerpV = (a: Vec | undefined, b: Vec | undefined, t: number): Vec | undefin
 
 function lerpLimb(a: Limb | undefined, b: Limb | undefined, t: number): Limb | undefined {
   if (!a || !b) return a ?? b;
-  return { t: lerpV(a.t, b.t, t), f: lerpV(a.f, b.f, t), a: lerpV(a.a, b.a, t), p: lerpV(a.p, b.p, t) };
+  return {
+    t: lerpV(a.t, b.t, t),
+    f: lerpV(a.f, b.f, t),
+    a: lerpV(a.a, b.a, t),
+    s: lerpV(a.s, b.s, t),
+    v: lerpV(a.v, b.v, t),
+    p: lerpV(a.p, b.p, t),
+    k: a.k != null || b.k != null ? lerp(a.k ?? 1, b.k ?? 1, t) : undefined,
+  };
 }
 
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {

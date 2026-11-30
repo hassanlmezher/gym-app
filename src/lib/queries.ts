@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { AB_ORDER, RULES, type AbKey, type ExerciseSlot } from "./program-data";
-import { addDays, daysBetween, dowOf, weekStart } from "./dates";
+import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion } from "./progression";
 
 const { exercises, programDays, setLogs, bodyweightLogs, abCycleState, appSettings } = schema;
@@ -48,34 +48,12 @@ export interface DayView {
   deload: boolean;
 }
 
-export async function getDayView(date: string, dayOfWeek = dowOf(date)): Promise<DayView | null> {
-  const [day] = await db.select().from(programDays).where(eq(programDays.dayOfWeek, dayOfWeek));
-  if (!day) return null;
-  const settings = await getSettings();
-  const { week, deload } = programWeek(settings?.programStart, date);
+type ExRow = typeof exercises.$inferSelect;
+type DayRow = typeof programDays.$inferSelect;
+type HistRow = { exerciseId: number; programDayId: number; date: string; setNumber: number; weightKg: number; reps: number };
 
-  const ids = [...new Set(day.slots.map((s) => s.exercise))];
-  const exRows = ids.length ? await db.select().from(exercises).where(inArray(exercises.slug, ids)) : [];
-  const bySlug = new Map(exRows.map((e) => [e.slug, e]));
-  const exIds = exRows.map((e) => e.id);
-
-  // History for these exercises (last ~16 weeks is plenty for the progression rule)
-  const since = addDays(date, -120);
-  const hist = exIds.length
-    ? await db
-        .select({
-          exerciseId: setLogs.exerciseId,
-          programDayId: setLogs.programDayId,
-          date: setLogs.date,
-          setNumber: setLogs.setNumber,
-          weightKg: setLogs.weightKg,
-          reps: setLogs.reps,
-        })
-        .from(setLogs)
-        .where(and(inArray(setLogs.exerciseId, exIds), gte(setLogs.date, since)))
-        .orderBy(desc(setLogs.date), asc(setLogs.setNumber))
-    : [];
-
+function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, hist: HistRow[], programStart: string | null | undefined): DayView {
+  const { week, deload } = programWeek(programStart, date);
   const slots: SlotView[] = day.slots.map((slot, slotIndex) => {
     const ex = bySlug.get(slot.exercise)!;
     const mine = hist.filter((h) => h.exerciseId === ex.id && h.programDayId === day.id);
@@ -106,7 +84,6 @@ export async function getDayView(date: string, dayOfWeek = dowOf(date)): Promise
       logged: today.map((t) => ({ setNumber: t.setNumber, weightKg: t.weightKg, reps: t.reps })),
     };
   });
-
   return {
     date,
     programDay: { id: day.id, dayOfWeek: day.dayOfWeek, name: day.name, split: day.split, focus: day.focus, note: day.note },
@@ -116,20 +93,38 @@ export async function getDayView(date: string, dayOfWeek = dowOf(date)): Promise
   };
 }
 
-export async function getWeekPlan() {
-  return db
-    .select({ dayOfWeek: programDays.dayOfWeek, split: programDays.split, focus: programDays.focus })
-    .from(programDays)
-    .orderBy(asc(programDays.dayOfWeek));
+/** Every view for a set of dates (the current week) in four queries. */
+export async function getDayViews(dates: string[]): Promise<DayView[]> {
+  if (!dates.length) return [];
+  const sorted = [...dates].sort();
+  const since = addDays(sorted[0], -120); // ~16 weeks is plenty for the progression rule
+  const [days, exRows, settings, hist] = await Promise.all([
+    db.select().from(programDays),
+    db.select().from(exercises),
+    getSettings(),
+    db
+      .select({
+        exerciseId: setLogs.exerciseId,
+        programDayId: setLogs.programDayId,
+        date: setLogs.date,
+        setNumber: setLogs.setNumber,
+        weightKg: setLogs.weightKg,
+        reps: setLogs.reps,
+      })
+      .from(setLogs)
+      .where(and(gte(setLogs.date, since), lte(setLogs.date, sorted[sorted.length - 1])))
+      .orderBy(desc(setLogs.date), asc(setLogs.setNumber)),
+  ]);
+  const bySlug = new Map(exRows.map((e) => [e.slug, e]));
+  return dates.flatMap((date) => {
+    const day = days.find((d) => d.dayOfWeek === dowOf(date));
+    return day ? [buildDayView(date, day, bySlug, hist, settings?.programStart)] : [];
+  });
 }
 
-/** dates (this week) that have at least one logged set */
-export async function getTrainedDates(from: string, to: string) {
-  const rows = await db
-    .selectDistinct({ date: setLogs.date })
-    .from(setLogs)
-    .where(and(gte(setLogs.date, from), sql`${setLogs.date} <= ${to}`));
-  return rows.map((r) => r.date);
+export async function getDayView(date: string): Promise<DayView | null> {
+  const [v] = await getDayViews([date]);
+  return v ?? null;
 }
 
 /* ───────── ab rotation ───────── */
@@ -167,41 +162,6 @@ export async function getBodyweight(limit = 400) {
     .orderBy(desc(bodyweightLogs.date))
     .limit(limit);
   return rows.reverse();
-}
-
-export interface WeekTrend {
-  week: string; // monday
-  avg: number;
-  n: number;
-  changePct: number | null; // vs previous week's avg, as fraction
-}
-
-export function weeklyTrend(rows: { date: string; weightKg: number }[]): WeekTrend[] {
-  const m = new Map<string, number[]>();
-  for (const r of rows) {
-    const w = weekStart(r.date);
-    const arr = m.get(w) ?? [];
-    arr.push(r.weightKg);
-    m.set(w, arr);
-  }
-  const weeks = [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  return weeks.map(([week, vals], i) => {
-    const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
-    const prev = i > 0 && daysBetween(weeks[i - 1][0], week) === 7 ? weeks[i - 1][1] : null;
-    const prevAvg = prev ? prev.reduce((s, v) => s + v, 0) / prev.length : null;
-    return { week, avg, n: vals.length, changePct: prevAvg ? (avg - prevAvg) / prevAvg : null };
-  });
-}
-
-/** consecutive most-recent weeks above the gain threshold */
-export function fastGainStreak(trend: WeekTrend[]) {
-  let streak = 0;
-  for (let i = trend.length - 1; i >= 0; i--) {
-    const c = trend[i].changePct;
-    if (c != null && c > RULES.gainFlagPct) streak++;
-    else break;
-  }
-  return streak;
 }
 
 /* ───────── history + PRs ───────── */

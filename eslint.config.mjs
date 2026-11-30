@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored React Bits components (reactbits.dev), kept as shipped
+    "src/components/reactbits/**",
   ]),
 ]);
 
