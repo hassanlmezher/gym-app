@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { haptic } from "@/lib/haptics";
-import { sfx, soundEnabled } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -42,10 +41,8 @@ export function LockScreen({ length, next }: { length: number; next: string }) {
       });
       if (res.ok) {
         haptic("thud");
-        sfx("unlock");
         gsap.to(".lock-plate", { rotate: 360, scale: 1.15, duration: 0.6, ease: "power3.inOut" });
-        // let the intro sound finish before the page reloads
-        setTimeout(() => window.location.replace(next), soundEnabled() ? 1300 : 0);
+        window.location.replace(next);
         return;
       }
       const data = await res.json().catch(() => ({}));

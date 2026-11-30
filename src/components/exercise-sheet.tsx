@@ -10,10 +10,9 @@ import { BARBELL, snap, weightGrid } from "@/lib/progression";
 import { RULES } from "@/lib/program-data";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
-import { useRest, primeAudio, fmtClock } from "./rest-timer";
+import { useRest, fmtClock } from "./rest-timer";
 import { haptic } from "@/lib/haptics";
 import type { SlotView } from "@/lib/queries";
-import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -217,7 +216,6 @@ export function ExerciseSheet({
   };
 
   const log = () => {
-    primeAudio();
     haptic("thud");
     spark.current?.spark();
     const setNo = active + 1;
@@ -232,7 +230,6 @@ export function ExerciseSheet({
     if (btn) gsap.fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.45, ease: "elastic.out(1, 0.45)" });
 
     const nextOpen = sets.findIndex((_, i) => i !== active && !logged[i + 1]);
-    sfx("set");
     if (nextOpen !== -1) {
       startRest(prescription.restSec, `${ex.name} · next: set ${nextOpen + 1}`);
       setTimeout(() => setActive(nextOpen), 380);

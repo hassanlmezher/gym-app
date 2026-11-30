@@ -6,7 +6,6 @@ import { mutate, ApiError } from "@/lib/client-api";
 import { useToast } from "./toast";
 import { RULES } from "@/lib/program-data";
 import { daysBetween, longDate } from "@/lib/dates";
-import { setSoundEnabled, soundEnabled } from "@/lib/sound";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -26,11 +25,9 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
   const [start, setStart] = useState(programStart);
   const [meet, setMeet] = useState(meetDate ?? "");
   const [standalone, setStandalone] = useState(true);
-  const [sound, setSound] = useState(true);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- display mode is only known on the client
-    setSound(soundEnabled());
     setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
   }, []);
 
@@ -69,26 +66,6 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
             onBlur={() => meet !== (meetDate ?? "") && save({ meetDate: meet || null })}
             className="h-11 rounded-xl bg-surface-3 px-3 font-display text-[16px] font-bold text-chalk [color-scheme:dark]"
           />
-        </Row>
-      </section>
-
-      <section className="mt-3 overflow-hidden rounded-3xl bg-surface">
-        <Row label="Sound effects" hint="Unlock and set confirm. Follows the silent switch.">
-          <button
-            role="switch"
-            aria-checked={sound}
-            aria-label="Sound effects"
-            onClick={() => {
-              const next = !sound;
-              setSoundEnabled(next);
-              setSound(next);
-            }}
-            className={`press relative h-9 w-16 shrink-0 rounded-full transition-colors duration-200 ${sound ? "bg-red" : "bg-surface-3"}`}
-          >
-            <span
-              className={`absolute top-1 left-1 size-7 rounded-full bg-chalk shadow transition-transform duration-200 ${sound ? "translate-x-7" : ""}`}
-            />
-          </button>
         </Row>
       </section>
 

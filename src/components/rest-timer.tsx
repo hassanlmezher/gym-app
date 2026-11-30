@@ -19,8 +19,6 @@ interface RestCtx {
 const Ctx = createContext<RestCtx | null>(null);
 const KEY = "sl-rest-v1";
 
-export { primeAudio } from "@/lib/sound";
-
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [rest, setRest] = useState<RestState | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -30,7 +28,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || "null") as RestState | null;
       if (!saved) return;
-      // an already finished rest stays up until OK, without replaying the sound
+      // an already finished rest stays up until OK
       fired.current = saved.endAt <= Date.now();
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a rest from localStorage after hydration
       setRest(saved);
