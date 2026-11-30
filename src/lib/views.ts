@@ -65,22 +65,24 @@ export interface DayView {
 
 type HistRow = Omit<SetRow, "isTopSet">;
 
+/** Variations that count as the same lift. Any exercise listed on two days is shared automatically. */
+const SAME_LIFT = [["leg-curl", "seated-leg-curl"]];
+const groupOf = (slug: string) => SAME_LIFT.find((g) => g.includes(slug)) ?? [slug];
+
 /** Top-of-range reps for set `i` as prescribed on the day a shared-history set was logged. */
-const repMaxOn = (days: ProgramDay[], slug: string) => (programDayId: number, i: number) =>
-  days.find((d) => d.id === programDayId)?.slots.find((s) => s.exercise === slug)?.sets[i]?.repMax;
+const repMaxOn = (days: ProgramDay[], group: string[]) => (programDayId: number, i: number) =>
+  days.find((d) => d.id === programDayId)?.slots.find((s) => group.includes(s.exercise))?.sets[i]?.repMax;
 
 function buildDayView(snapDays: ProgramDay[], date: string, day: ProgramDay, bySlug: Map<string, Exercise>, hist: HistRow[], programStart: string | null | undefined): DayView {
   const { week, deload } = programWeek(programStart, date);
   const slots: SlotView[] = day.slots.map((slot, slotIndex) => {
     const ex = bySlug.get(slot.exercise)!;
-    // Weighted pull-ups run Tue and Fri but share one history, so each day picks up where the other left off.
-    // Other lifts keep a separate history per program day.
-    const shared = ex.addedWeight;
-    const mine = hist.filter((h) => h.exerciseId === ex.id && (shared || h.programDayId === day.id));
+    // A lift trained twice a week has one history, so each day picks up where the other left off.
+    const group = groupOf(slot.exercise);
+    const ids = new Set(group.map((slug) => bySlug.get(slug)?.id));
+    const mine = hist.filter((h) => ids.has(h.exerciseId));
     const past = mine.filter((h) => h.date < date);
     const today = mine.filter((h) => h.date === date);
-    // If never done on this day, borrow the latest set 1 from another day
-    const other = hist.find((h) => h.exerciseId === ex.id && h.programDayId !== day.id && h.setNumber === 1 && h.date < date) ?? null;
     const lastDate = past.reduce((max, h) => (h.date > max ? h.date : max), "");
     const previous = lastDate
       ? { date: lastDate, sets: past.filter((h) => h.date === lastDate).map((h) => ({ setNumber: h.setNumber, weightKg: h.weightKg, reps: h.reps })) }
@@ -104,7 +106,7 @@ function buildDayView(snapDays: ProgramDay[], date: string, day: ProgramDay, byS
       note: slot.note,
       sets,
       droppedSets,
-      suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, fallback: past.length ? null : other, repMaxFor: shared ? repMaxOn(snapDays, slot.exercise) : undefined }),
+      suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, repMaxFor: repMaxOn(snapDays, group) }),
       logged: today.map((t) => ({ setNumber: t.setNumber, weightKg: t.weightKg, reps: t.reps })),
       previous,
     };
