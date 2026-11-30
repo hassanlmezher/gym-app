@@ -29,8 +29,11 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || "null") as RestState | null;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a running rest from localStorage after hydration
-      if (saved && saved.endAt > Date.now()) setRest(saved);
+      if (!saved) return;
+      // an already finished rest stays up until OK, without replaying the sound
+      fired.current = saved.endAt <= Date.now();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a rest from localStorage after hydration
+      setRest(saved);
     } catch {
       /* ignore */
     }
@@ -47,11 +50,6 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (rest && remaining === 0 && !fired.current) {
       fired.current = true;
-      const id = setTimeout(() => {
-        setRest(null);
-        localStorage.removeItem(KEY);
-      }, 4000);
-      return () => clearTimeout(id);
     }
   }, [rest, remaining]);
 
