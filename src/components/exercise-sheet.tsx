@@ -7,7 +7,7 @@ import Counter from "./reactbits/Counter";
 import ClickSpark, { type ClickSparkHandle } from "./reactbits/ClickSpark";
 import { LiftDemo } from "./lift-demo";
 import { BARBELL, snap, weightGrid } from "@/lib/progression";
-import { RULES } from "@/lib/program-data";
+import { RULES, repRange } from "@/lib/program-data";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, fmtClock } from "./rest-timer";
@@ -308,7 +308,7 @@ export function ExerciseSheet({
                     {i + 1} · {s.kind === "top" ? "Top" : s.kind === "backoff" ? "Back-off" : "Set"}
                   </span>
                   <span className="font-display text-[17px] leading-tight font-bold tnum">
-                    {s.repMin}–{s.repMax} <span className="text-[12px] font-semibold text-chalk-3">reps</span>
+                    {repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">reps</span>
                   </span>
                   {l && (
                     <span className="mt-1 text-[12px] leading-tight font-bold whitespace-nowrap text-chalk tnum">
@@ -389,7 +389,7 @@ export function ExerciseSheet({
               <div>
                 <div className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">Reps</div>
                 <div className={`text-[13px] font-medium ${repsHit ? "text-green" : "text-chalk-2"}`}>
-                  {repsHit ? "Top of range" : `Target ${prescription.repMin}–${prescription.repMax}`}
+                  {repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
                 </div>
               </div>
               <div className="flex items-center gap-1">

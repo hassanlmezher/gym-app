@@ -171,7 +171,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     split: "Lower",
     focus: "Deadlift Day",
     slots: [
-      { exercise: "deadlift", sets: [...s("top", 1, 1, 3, 300), ...s("backoff", 2, 3, 5, 240)] },
+      { exercise: "deadlift", sets: [...s("top", 1, 2, 2, 300), ...s("backoff", 2, 3, 5, 240)] },
       { exercise: "bulgarian-split-squat", note: "Reps per leg", sets: s("work", 3, 8, 10, 180) },
       { exercise: "leg-extension", sets: s("work", 3, 12, 15, 120) },
       { exercise: "leg-curl", sets: s("work", 3, 10, 12, 120) },
@@ -246,3 +246,6 @@ export const RULES = {
   gainFlagPct: 0.01,
   gainFlagWeeks: 3,
 } as const;
+
+/** "2" for a fixed target, "3–5" for a range. */
+export const repRange = (s: { repMin: number; repMax: number }) => (s.repMin === s.repMax ? `${s.repMin}` : `${s.repMin}–${s.repMax}`);
