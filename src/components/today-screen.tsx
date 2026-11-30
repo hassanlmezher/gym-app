@@ -307,6 +307,8 @@ export function TodayScreen({
                       <div>
                         <div className={`text-[17px] leading-tight font-semibold ${complete ? "text-chalk-2" : ""}`}>{s.exercise.name}</div>
                         <div className="mt-0.5 text-[13px] text-chalk-3">{describeSets(s)}</div>
+                        {n > 0 && <SetsLine label="Did" sets={Object.entries(l).map(([num, x]) => ({ setNumber: Number(num), ...x }))} />}
+                        {s.previous && <SetsLine label="Last" sets={s.previous.sets} />}
                       </div>
                       <div className="mt-2 flex gap-1" aria-label={`${n} of ${s.sets.length} sets done`}>
                         {s.sets.map((p, j) => (
@@ -367,6 +369,18 @@ export function TodayScreen({
         />
       )}
       {abOpen && <AbSheet abKey={ab.key} done={ab.done} next={ab.next} onDone={abDone} onUndo={abUndo} onClose={() => setAbOpen(false)} />}
+    </div>
+  );
+}
+
+function SetsLine({ label, sets }: { label: string; sets: { setNumber: number; weightKg: number; reps: number }[] }) {
+  const text = [...sets]
+    .sort((a, b) => a.setNumber - b.setNumber)
+    .map((x) => `${fmtKg(x.weightKg)}×${x.reps}`)
+    .join(" · ");
+  return (
+    <div className={`mt-0.5 text-[13px] tnum ${label === "Did" ? "font-semibold text-chalk" : "text-chalk-2"}`}>
+      {label}: {text}
     </div>
   );
 }

@@ -303,28 +303,38 @@ export function ExerciseSheet({
             {sets.map((s, i) => {
               const l = logged[i + 1];
               const on = i === active;
+              const prev = slot.previous?.sets.find((p) => p.setNumber === i + 1);
               return (
                 <button
                   key={i}
                   data-set={i + 1}
                   onClick={() => select(i)}
                   aria-pressed={on}
-                  className={`press relative flex h-[58px] min-w-[76px] shrink-0 flex-col items-start justify-center rounded-2xl px-3 text-left ${
-                    l ? "bg-chalk text-bg" : on ? "bg-surface-3 ring-2 ring-red" : "bg-surface-2 text-chalk-2"
+                  className={`press relative flex min-h-[58px] min-w-[84px] shrink-0 flex-col items-start justify-start rounded-2xl px-3 py-2 text-left ${
+                    on ? "bg-surface-3 ring-2 ring-red" : "bg-surface-2 text-chalk-2"
                   }`}
                 >
-                  <span className={`text-[10px] font-bold tracking-wider uppercase ${l ? "text-bg/60" : s.kind === "top" ? "text-red-ink" : ""}`}>
+                  <span className={`text-[10px] font-bold tracking-wider uppercase ${s.kind === "top" ? "text-red-ink" : ""}`}>
                     {i + 1} · {s.kind === "top" ? "Top" : s.kind === "backoff" ? "Back-off" : "Set"}
                   </span>
                   <span className="font-display text-[17px] leading-tight font-bold tnum">
-                    {l ? `${fmtKg(l.weightKg)}×${l.reps}` : `${s.repMin}–${s.repMax}`}
+                    {s.repMin}–{s.repMax} <span className="text-[12px] font-semibold text-chalk-3">reps</span>
                   </span>
+                  {l && (
+                    <span className="mt-1 text-[12px] leading-tight font-bold whitespace-nowrap text-chalk tnum">
+                      Did {fmtKg(l.weightKg)}×{l.reps}
+                    </span>
+                  )}
+                  {prev && (
+                    <span className="mt-1 text-[12px] leading-tight whitespace-nowrap text-chalk-3 tnum">
+                      Last {fmtKg(prev.weightKg)}×{prev.reps}
+                    </span>
+                  )}
                   {l && (
                     <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-red text-chalk">
                       <IconCheck size={12} />
                     </span>
                   )}
-                  {on && l && <span className="absolute inset-x-3 -bottom-[7px] h-[3px] rounded-full bg-red" />}
                 </button>
               );
             })}

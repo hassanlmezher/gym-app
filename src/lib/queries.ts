@@ -38,6 +38,8 @@ export interface SlotView {
   droppedSets: number;
   suggestion: Suggestion;
   logged: { setNumber: number; weightKg: number; reps: number }[];
+  /** what was actually done the last time this lift came up on this program day */
+  previous: { date: string; sets: { setNumber: number; weightKg: number; reps: number }[] } | null;
 }
 
 export interface DayView {
@@ -61,6 +63,10 @@ function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, his
     const today = mine.filter((h) => h.date === date);
     // If never done on this day, borrow the latest set 1 from another day (e.g. pull-ups Tue ↔ Fri)
     const other = hist.find((h) => h.exerciseId === ex.id && h.programDayId !== day.id && h.setNumber === 1 && h.date < date) ?? null;
+    const lastDate = past.reduce((max, h) => (h.date > max ? h.date : max), "");
+    const previous = lastDate
+      ? { date: lastDate, sets: past.filter((h) => h.date === lastDate).map((h) => ({ setNumber: h.setNumber, weightKg: h.weightKg, reps: h.reps })) }
+      : null;
     const droppedSets = deload && slot.sets.length > 1 ? 1 : 0;
     const sets = droppedSets ? slot.sets.slice(0, slot.sets.length - droppedSets) : slot.sets;
     return {
@@ -82,6 +88,7 @@ function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, his
       droppedSets,
       suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, fallback: past.length ? null : other }),
       logged: today.map((t) => ({ setNumber: t.setNumber, weightKg: t.weightKg, reps: t.reps })),
+      previous,
     };
   });
   return {
