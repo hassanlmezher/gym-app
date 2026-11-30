@@ -50,7 +50,6 @@ export function LockScreen({ length, next }: { length: number; next: string }) {
       const data = await res.json().catch(() => ({}));
       setError(data.error || "Wrong passcode.");
       haptic("thud");
-      sfx("error");
       gsap.fromTo(dots.current, { x: -14 }, { x: 0, duration: 0.6, ease: "elastic.out(1.2, 0.25)" });
       setCode("");
     } catch {
@@ -64,7 +63,7 @@ export function LockScreen({ length, next }: { length: number; next: string }) {
   const press = (key: string) => {
     if (busy) return;
     haptic();
-    sfx(key === "del" ? "undo" : "tap");
+    sfx("tap");
     if (key === "del") return setCode((c) => c.slice(0, -1));
     const nextCode = (code + key).slice(0, length);
     setCode(nextCode);

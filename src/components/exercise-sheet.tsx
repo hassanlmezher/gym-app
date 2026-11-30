@@ -12,7 +12,7 @@ import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, primeAudio, fmtClock } from "./rest-timer";
 import { haptic } from "@/lib/haptics";
-import type { SlotView } from "@/lib/queries";
+import type { SlotView } from "@/lib/views";
 import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
@@ -86,6 +86,7 @@ export function ExerciseSheet({
   onClose,
   nextName,
   onNext,
+  othersDone,
 }: {
   slot: SlotView;
   logged: LoggedMap;
@@ -94,6 +95,8 @@ export function ExerciseSheet({
   onClose: () => void;
   nextName?: string;
   onNext?: () => void;
+  /** every other exercise of the day is already complete */
+  othersDone: boolean;
 }) {
   const { exercise: ex, sets, suggestion } = slot;
   const barbell = BARBELL.has(ex.pattern);
@@ -134,7 +137,6 @@ export function ExerciseSheet({
       const mm = gsap.matchMedia();
       mm.add({ reduce: "(prefers-reduced-motion: reduce)", ok: "(prefers-reduced-motion: no-preference)" }, (c) => {
         const reduce = !!c.conditions?.reduce;
-        sfx("whoosh");
         gsap.fromTo(".sheet-backdrop", { opacity: 0 }, { opacity: 1, duration: 0.3 });
         if (reduce) {
           gsap.fromTo(panel.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
@@ -150,7 +152,6 @@ export function ExerciseSheet({
   );
 
   const close = useCallback(() => {
-    sfx("close");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     gsap.to(root.current!.querySelector(".sheet-backdrop"), { opacity: 0, duration: 0.25 });
     gsap.to(panel.current, {
@@ -199,14 +200,12 @@ export function ExerciseSheet({
   /* ── controls ── */
   const bump = (d: number) => {
     haptic();
-    sfx(d > 0 ? "up" : "down");
     // Next loadable weight in that direction, even if the current one is off the grid.
     const next = (x: number) => (d > 0 ? Math.floor(x / step + 1e-6) + 1 : Math.ceil(x / step - 1e-6) - 1) * step;
     setWeights((ws) => ws.map((x, i) => (i === active ? Math.max(grid.min, next(x)) : x)));
   };
   const bumpReps = (d: number) => {
     haptic();
-    sfx(d > 0 ? "up" : "down");
     setReps((rs) => rs.map((x, i) => (i === active ? Math.max(0, Math.min(50, x + d)) : x)));
   };
   const incW = useCallback(() => bump(step), [active, step]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -224,7 +223,6 @@ export function ExerciseSheet({
   const log = () => {
     primeAudio();
     haptic("thud");
-    sfx("clank");
     spark.current?.spark();
     const setNo = active + 1;
     onLog(setNo, w, r);
@@ -238,7 +236,7 @@ export function ExerciseSheet({
     if (btn) gsap.fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.45, ease: "elastic.out(1, 0.45)" });
 
     const nextOpen = sets.findIndex((_, i) => i !== active && !logged[i + 1]);
-    if (nextOpen === -1 && !isLogged) setTimeout(() => sfx("done"), 260);
+    sfx(nextOpen !== -1 || isLogged ? "set" : othersDone ? "workout" : "exercise");
     if (nextOpen !== -1) {
       startRest(prescription.restSec, `${ex.name} · next: set ${nextOpen + 1}`);
       setTimeout(() => setActive(nextOpen), 380);
@@ -250,7 +248,6 @@ export function ExerciseSheet({
 
   const undo = () => {
     haptic();
-    sfx("undo");
     onUndo(active + 1);
   };
 

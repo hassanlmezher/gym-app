@@ -1,13 +1,8 @@
-import { BodyScreen } from "@/components/body-screen";
-import { getBodyweight } from "@/lib/queries";
-import { todayISO } from "@/lib/api";
+import { LocalBody } from "@/components/local-screens";
 
 export const metadata = { title: "Bodyweight · StrengthLog" };
 
-export default async function BodyPage() {
-  const [today, rows] = await Promise.all([todayISO(), getBodyweight()]);
-  return <BodyScreen today={today} initial={rows} />;
+// A static shell: the data comes from the phone, so the page opens without a connection.
+export default function BodyPage() {
+  return <LocalBody />;
 }
-
-// Always fresh from the database: this is a live log, never a build-time snapshot.
-export const dynamic = "force-dynamic";

@@ -48,7 +48,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (rest && remaining === 0 && !fired.current) {
       fired.current = true;
-      sfx("chime");
+      sfx("restOver");
       const id = setTimeout(() => {
         setRest(null);
         localStorage.removeItem(KEY);
@@ -56,6 +56,11 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
       return () => clearTimeout(id);
     }
   }, [rest, remaining]);
+
+  // 3-2-1 countdown before the rest ends
+  useEffect(() => {
+    if (remaining >= 1 && remaining <= 3) sfx("countdown");
+  }, [remaining]);
 
   const start = useCallback((seconds: number, label: string) => {
     const r = { endAt: Date.now() + seconds * 1000, total: seconds, label };

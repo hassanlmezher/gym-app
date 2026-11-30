@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import type { DayView, AbState, SlotView } from "@/lib/queries";
+import type { DayView, AbState, SlotView } from "@/lib/views";
 import type { AbKey } from "@/lib/program-data";
-import { DAY_NAMES, daysBetween, dowOf, localISODate, shortDate } from "@/lib/dates";
+import { DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
 import { AbCard, AbSheet } from "./abs";
@@ -39,33 +38,20 @@ export function TodayScreen({
   abs: AbState;
   meetDate: string | null;
 }) {
-  const router = useRouter();
   const toast = useToast();
-
-  // If the cached page is from an earlier day (offline), follow the phone's clock.
-  const [localToday, setLocalToday] = useState(today);
-  useEffect(() => {
-    const t = localISODate(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    if (t !== today) {
-      // The phone's clock is only knowable after hydration; this runs at most once per stale page.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLocalToday(t);
-      if (navigator.onLine) router.refresh();
-    }
-  }, [today, router]);
 
   const byDate = useMemo(() => new Map(views.map((v) => [v.date, v])), [views]);
   const fallbackFor = (d: string) => views.find((v) => v.programDay.dayOfWeek === dowOf(d));
-  const [selected, setSelected] = useState(localToday);
-  const [prevToday, setPrevToday] = useState(localToday);
-  if (prevToday !== localToday) {
-    setPrevToday(localToday);
-    setSelected(localToday);
+  const [selected, setSelected] = useState(today);
+  const [prevToday, setPrevToday] = useState(today);
+  if (prevToday !== today) {
+    setPrevToday(today);
+    setSelected(today);
   }
   const view = byDate.get(selected) ?? fallbackFor(selected)!;
   const viewDate = byDate.has(selected) ? selected : view.date;
 
-  // Local optimistic copies, re-seeded whenever the server sends fresh props (router.refresh).
+  // Local optimistic copies, re-seeded whenever the on-device data changes.
   const [logs, setLogs] = useState<LogState>(() => seedLogs(views));
   const [ab, setAb] = useState<{ key: AbKey; done: boolean; next: AbKey }>({ key: abs.key, done: abs.done, next: abs.next });
   const [prevProps, setPrevProps] = useState({ views, abs });
@@ -78,12 +64,12 @@ export function TodayScreen({
   const [openSlot, setOpenSlot] = useState<number | null>(null);
   const [abOpen, setAbOpen] = useState(false);
 
-  const isToday = selected === localToday;
+  const isToday = selected === today;
   const isRest = view.programDay.split === "Rest";
   const totalSets = view.slots.reduce((s, x) => s + x.sets.length, 0);
   const doneSets = view.slots.reduce((s, x) => s + Object.keys(logs[k(viewDate, x.exercise.id)] ?? {}).filter((n) => Number(n) <= x.sets.length).length, 0);
   const mins = Math.round(view.slots.reduce((s, x) => s + x.sets.reduce((a, p) => a + p.restSec + 45, 0), 0) / 60);
-  const daysToMeet = meetDate ? daysBetween(localToday, meetDate) : null;
+  const daysToMeet = meetDate ? daysBetween(today, meetDate) : null;
   const tomorrow = views.find((v) => v.programDay.dayOfWeek === (dowOf(selected) + 1) % 7);
 
   /* ── motion: title + list stagger whenever the shown day changes ── */
@@ -134,7 +120,6 @@ export function TodayScreen({
         else delete m[setNumber];
         return { ...s, [key]: m };
       });
-      sfx("error");
       toast({ text: e instanceof ApiError ? e.message : "Couldn't save that set.", tone: "error" });
     }
   };
@@ -155,7 +140,7 @@ export function TodayScreen({
         action: {
           label: "Undo",
           run: () => {
-            sfx("clank");
+            sfx("set");
             void logSet(slot, setNumber, prev.weightKg, prev.reps);
           },
         },
@@ -170,7 +155,7 @@ export function TodayScreen({
     const before = ab;
     setAb({ key: ab.key, done: true, next: ab.next });
     try {
-      await mutate("/api/abs", "POST", { date: localToday });
+      await mutate("/api/abs", "POST", { date: today });
     } catch {
       setAb(before);
       toast({ text: "Couldn't save the circuit.", tone: "error" });
@@ -180,7 +165,7 @@ export function TodayScreen({
     const before = ab;
     setAb({ key: ab.key, done: false, next: ab.next });
     try {
-      await mutate("/api/abs", "DELETE", { date: localToday });
+      await mutate("/api/abs", "DELETE", { date: today });
     } catch {
       setAb(before);
     }
@@ -219,7 +204,7 @@ export function TodayScreen({
           const v = views.find((x) => x.programDay.dayOfWeek === dow)!;
           const d = v.date;
           const on = d === selected;
-          const isT = d === localToday;
+          const isT = d === today;
           const trained = v.slots.some((s) => Object.keys(logs[k(d, s.exercise.id)] ?? {}).length > 0);
           const rest = v.programDay.split === "Rest";
           return (
@@ -249,7 +234,7 @@ export function TodayScreen({
       </nav>
 
       {!isToday && (
-        <button onClick={() => { sfx("tap"); setSelected(localToday); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
+        <button onClick={() => { sfx("tap"); setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
           Viewing {DAY_NAMES[dowOf(selected)]} · back to today
         </button>
       )}
@@ -364,6 +349,7 @@ export function TodayScreen({
           onLog={(n, w, r) => void logSet(slot, n, w, r)}
           onUndo={(n) => void undoSet(slot, n)}
           onClose={() => setOpenSlot(null)}
+          othersDone={view.slots.every((s, i) => i === openSlot || s.sets.every((_, j) => logs[k(viewDate, s.exercise.id)]?.[j + 1]))}
           nextName={nextSlotIndex >= 0 ? view.slots[nextSlotIndex].exercise.name : undefined}
           onNext={nextSlotIndex >= 0 ? () => setOpenSlot(nextSlotIndex) : undefined}
         />
