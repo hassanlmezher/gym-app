@@ -110,7 +110,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     split: "Push",
     focus: "Bench Day",
     slots: [
-      { exercise: "bench-press", sets: [...s("top", 1, 2, 4, 240), ...s("backoff", 3, 5, 7, 180)] },
+      { exercise: "bench-press", sets: [...s("top", 1, 2, 4, 240), ...s("backoff", 2, 5, 7, 180)] },
       { exercise: "incline-db-press", sets: s("work", 3, 8, 10, 120) },
       { exercise: "db-shoulder-press", sets: s("work", 3, 8, 10, 120) },
       { exercise: "cable-pushdown", sets: s("work", 3, 12, 15, 90) },

@@ -296,7 +296,7 @@ export function ExerciseSheet({
           </div>
 
           {/* set chips */}
-          <div ref={chips} className="sheet-reveal no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div ref={chips} className="sheet-reveal no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 pt-2 pb-2">
             {sets.map((s, i) => {
               const l = logged[i + 1];
               const on = i === active;
