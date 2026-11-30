@@ -33,7 +33,9 @@ npm run dev
 
 Neon was added through the Vercel Marketplace (free plan), which sets `DATABASE_URL` / `DATABASE_URL_UNPOOLED`. `APP_PASSCODE` (digits) and `AUTH_SECRET` are Vercel env vars.
 
-After a schema change: `npm run db:generate`, then run `npm run db:migrate` with the production `DATABASE_URL_UNPOOLED` exported, then `vercel deploy --prod`.
+Deploys are automatic: every push to `main` on GitHub (hassanlmezher/gym-app) builds and goes live on Vercel. Pushes to other branches get preview URLs.
+
+After a schema change: `npm run db:generate`, then run `npm run db:migrate` with the production `DATABASE_URL_UNPOOLED` exported, then push.
 
 Change the passcode: `vercel env rm APP_PASSCODE production`, `vercel env add APP_PASSCODE production`, redeploy. Changing it signs the phone out.
 
