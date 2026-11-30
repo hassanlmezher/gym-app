@@ -1,6 +1,7 @@
 import { RULES, type SetPrescription } from "./program-data";
 
 export interface LoggedSet {
+  programDayId?: number;
   date: string;
   setNumber: number;
   weightKg: number;
@@ -49,9 +50,9 @@ export interface Suggestion {
  */
 export function suggest(
   sets: SetPrescription[],
-  history: LoggedSet[], // this exercise on this program day, any order
+  history: LoggedSet[], // this exercise on this program day (or every day, for shared lifts), any order
   bodyPart: string,
-  opts: { grid: WeightGrid; deload?: boolean; fallback?: LoggedSet | null },
+  opts: { grid: WeightGrid; deload?: boolean; fallback?: LoggedSet | null; repMaxFor?: (programDayId: number, setIndex: number) => number | undefined },
 ): Suggestion {
   const { grid } = opts;
   const byDate = new Map<string, LoggedSet[]>();
@@ -66,6 +67,9 @@ export function suggest(
   const inc = Math.max(grid.step, bodyPart === "lower" ? RULES.incrementLower : RULES.incrementUpper);
   const first = sessions[0]?.sets.find((s) => s.setNumber === 1) ?? sessions[0]?.sets[0];
 
+  // judge each set against the range of the day it was done on
+  const repMax = (h: LoggedSet, i: number) => (h.programDayId != null ? opts.repMaxFor?.(h.programDayId, i) : undefined) ?? sets[i].repMax;
+
   let base: number | null = null;
   let reason: Suggestion["reason"] = "first";
   let delta: number | undefined;
@@ -76,7 +80,7 @@ export function suggest(
     const hitTop = (session: (typeof sessions)[number]) => {
       if (hasTop) {
         const top = session.sets.find((s) => s.setNumber === 1);
-        return !!top && top.reps >= sets[0].repMax && top.weightKg >= (first?.weightKg ?? 0);
+        return !!top && top.reps >= repMax(top, 0) && top.weightKg >= (first?.weightKg ?? 0);
       }
       const done = session.sets.filter((s) => s.setNumber <= sets.length);
       return done.length >= sets.length && done.every((s, i) => s.reps >= sets[i].repMax && s.weightKg >= (first?.weightKg ?? 0));

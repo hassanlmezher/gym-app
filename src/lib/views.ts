@@ -65,14 +65,21 @@ export interface DayView {
 
 type HistRow = Omit<SetRow, "isTopSet">;
 
-function buildDayView(date: string, day: ProgramDay, bySlug: Map<string, Exercise>, hist: HistRow[], programStart: string | null | undefined): DayView {
+/** Top-of-range reps for set `i` as prescribed on the day a shared-history set was logged. */
+const repMaxOn = (days: ProgramDay[], slug: string) => (programDayId: number, i: number) =>
+  days.find((d) => d.id === programDayId)?.slots.find((s) => s.exercise === slug)?.sets[i]?.repMax;
+
+function buildDayView(snapDays: ProgramDay[], date: string, day: ProgramDay, bySlug: Map<string, Exercise>, hist: HistRow[], programStart: string | null | undefined): DayView {
   const { week, deload } = programWeek(programStart, date);
   const slots: SlotView[] = day.slots.map((slot, slotIndex) => {
     const ex = bySlug.get(slot.exercise)!;
-    const mine = hist.filter((h) => h.exerciseId === ex.id && h.programDayId === day.id);
+    // Weighted pull-ups run Tue and Fri but share one history, so each day picks up where the other left off.
+    // Other lifts keep a separate history per program day.
+    const shared = ex.addedWeight;
+    const mine = hist.filter((h) => h.exerciseId === ex.id && (shared || h.programDayId === day.id));
     const past = mine.filter((h) => h.date < date);
     const today = mine.filter((h) => h.date === date);
-    // If never done on this day, borrow the latest set 1 from another day (e.g. pull-ups Tue ↔ Fri)
+    // If never done on this day, borrow the latest set 1 from another day
     const other = hist.find((h) => h.exerciseId === ex.id && h.programDayId !== day.id && h.setNumber === 1 && h.date < date) ?? null;
     const lastDate = past.reduce((max, h) => (h.date > max ? h.date : max), "");
     const previous = lastDate
@@ -97,7 +104,7 @@ function buildDayView(date: string, day: ProgramDay, bySlug: Map<string, Exercis
       note: slot.note,
       sets,
       droppedSets,
-      suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, fallback: past.length ? null : other }),
+      suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, fallback: past.length ? null : other, repMaxFor: shared ? repMaxOn(snapDays, slot.exercise) : undefined }),
       logged: today.map((t) => ({ setNumber: t.setNumber, weightKg: t.weightKg, reps: t.reps })),
       previous,
     };
@@ -121,7 +128,7 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
   return dates.flatMap((date) => {
     const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
-    return day ? [buildDayView(date, day, bySlug, hist, snap.settings?.programStart)] : [];
+    return day ? [buildDayView(snap.programDays, date, day, bySlug, hist, snap.settings?.programStart)] : [];
   });
 }
 
