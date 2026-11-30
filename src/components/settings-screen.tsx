@@ -6,6 +6,7 @@ import { useToast } from "./toast";
 import { RULES } from "@/lib/program-data";
 import { daysBetween, longDate } from "@/lib/dates";
 import { DataSection } from "./data-section";
+import { Logo } from "./logo";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -107,7 +108,10 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
           Lock the app
         </button>
       </section>
-      <p className="mt-4 text-center text-[12px] text-chalk-3">StrengthLog · Beast Powerlifting Program</p>
+      <div className="mt-6 flex flex-col items-center gap-1.5">
+        <Logo size={26} />
+        <p className="text-[12px] text-chalk-3">Beast Powerlifting Program</p>
+      </div>
     </div>
   );
 }

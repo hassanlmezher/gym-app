@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.5 0 256 256"><title>StrengthLog</title>
+  <path fill="#000" d="M20 121h28v14H20a7 7 0 0 1 0-14z"/>
+  <rect x="48" y="98" width="20" height="60" rx="5"/>
+  <rect x="78" y="78" width="22" height="100" rx="5"/>
+  <rect x="110" y="56" width="24" height="144" rx="6"/>
+  <rect x="144" y="32" width="28" height="192" rx="6"/>
+  <rect x="182" y="102" width="14" height="52" rx="3"/>
+  <path d="M196 121h33a7 7 0 0 1 0 14h-33z"/>
+  <rect x="172" y="121" width="10" height="14"/>
+</svg>
