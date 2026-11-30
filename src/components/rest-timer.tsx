@@ -1,5 +1,6 @@
 "use client";
 
+import { sfx } from "@/lib/sound";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 interface RestState {
@@ -19,33 +20,7 @@ interface RestCtx {
 const Ctx = createContext<RestCtx | null>(null);
 const KEY = "sl-rest-v1";
 
-let audio: AudioContext | null = null;
-/** Call inside a tap so iOS lets us play the end-of-rest chime later. */
-export function primeAudio() {
-  try {
-    audio ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (audio.state === "suspended") void audio.resume();
-  } catch {
-    /* no audio */
-  }
-}
-
-function chime() {
-  if (!audio) return;
-  const t = audio.currentTime;
-  [0, 0.18, 0.36].forEach((d, i) => {
-    const o = audio!.createOscillator();
-    const g = audio!.createGain();
-    o.type = "triangle";
-    o.frequency.value = i === 2 ? 1046 : 784;
-    g.gain.setValueAtTime(0.0001, t + d);
-    g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.16);
-    o.connect(g).connect(audio!.destination);
-    o.start(t + d);
-    o.stop(t + d + 0.18);
-  });
-}
+export { primeAudio } from "@/lib/sound";
 
 export function RestTimerProvider({ children }: { children: ReactNode }) {
   const [rest, setRest] = useState<RestState | null>(null);
@@ -73,7 +48,7 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (rest && remaining === 0 && !fired.current) {
       fired.current = true;
-      chime();
+      sfx("chime");
       const id = setTimeout(() => {
         setRest(null);
         localStorage.removeItem(KEY);

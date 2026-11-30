@@ -12,6 +12,7 @@ import { haptic } from "@/lib/haptics";
 import { addDays, daysBetween, localISODate, shortDate, weekStart, dayShort } from "@/lib/dates";
 import { RULES } from "@/lib/program-data";
 import { useToast } from "./toast";
+import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -81,6 +82,7 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
 
   const step = useCallback((d: number) => {
     haptic();
+    sfx(d > 0 ? "up" : "down");
     setDraft((v) => Math.round((v + d) * 10) / 10);
   }, []);
   const up = useHold(useCallback(() => step(0.1), [step]));
@@ -119,6 +121,7 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
     const value = Math.round(draft * 10) / 10;
     if (value < 30 || value > 250) return toast({ text: "Weight must be 30–250 kg.", tone: "error" });
     haptic("thud");
+    sfx("thunk");
     spark.current?.spark();
     const before = rows;
     setRows((rs) => [...rs.filter((r) => r.date !== today), { date: today, value }].sort((a, b) => (a.date < b.date ? -1 : 1)));
@@ -127,6 +130,7 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
       if (res.queued) toast({ text: "Saved on this phone. Will sync when online.", tone: "offline" });
     } catch (e) {
       setRows(before);
+      sfx("error");
       toast({ text: e instanceof ApiError ? e.message : "Couldn't save.", tone: "error" });
     }
   };
@@ -260,7 +264,10 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
                 key={r}
                 role="tab"
                 aria-selected={range === r}
-                onClick={() => setRange(r)}
+                onClick={() => {
+                  sfx("tap");
+                  setRange(r);
+                }}
                 className={`press h-9 min-w-12 rounded-lg px-3 text-[13px] font-bold ${range === r ? "bg-surface-3 text-chalk" : "text-chalk-3"}`}
               >
                 {r}
@@ -293,7 +300,7 @@ export function BodyScreen({ today: serverToday, initial }: { today: string; ini
                       </span>
                     )}
                     <span className="w-16 text-right font-display text-[20px] font-bold tnum">{r.value.toFixed(1)}</span>
-                    <button onClick={() => remove(r.date)} aria-label={`Delete ${shortDate(r.date)}`} className="press grid size-11 place-items-center rounded-full text-chalk-3">
+                    <button onClick={() => { sfx("undo"); void remove(r.date); }} aria-label={`Delete ${shortDate(r.date)}`} className="press grid size-11 place-items-center rounded-full text-chalk-3">
                       <IconUndo size={18} />
                     </button>
                   </li>

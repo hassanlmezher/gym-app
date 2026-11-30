@@ -7,6 +7,7 @@ import { AB_DAYS, type AbKey } from "@/lib/program-data";
 import { LiftDemo } from "./lift-demo";
 import { IconCheck, IconChevronDown, IconChevronRight, IconUndo } from "./icons";
 import { haptic } from "@/lib/haptics";
+import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -78,6 +79,7 @@ export function AbSheet({
 
   useGSAP(
     () => {
+      sfx("whoosh");
       gsap.fromTo(".sheet-backdrop", { opacity: 0 }, { opacity: 1, duration: 0.3 });
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -91,6 +93,7 @@ export function AbSheet({
   );
 
   const close = useCallback(() => {
+    sfx("close");
     gsap.to(root.current!.querySelector(".sheet-backdrop"), { opacity: 0, duration: 0.25 });
     gsap.to(panel.current, { yPercent: 100, duration: 0.3, ease: "power3.in", onComplete: onClose });
   }, [onClose]);
@@ -151,6 +154,7 @@ export function AbSheet({
               <button
                 onClick={() => {
                   haptic();
+                  sfx("undo");
                   onUndo();
                 }}
                 aria-label="Undo circuit done"
@@ -166,6 +170,8 @@ export function AbSheet({
             <button
               onClick={() => {
                 haptic("thud");
+                sfx("clank");
+                setTimeout(() => sfx("done"), 220);
                 onDone();
                 setTimeout(close, 650);
               }}

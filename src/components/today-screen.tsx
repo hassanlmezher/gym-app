@@ -13,6 +13,7 @@ import { AbCard, AbSheet } from "./abs";
 import { LiftDemo } from "./lift-demo";
 import { IconArrowUp, IconCheck } from "./icons";
 import { useToast } from "./toast";
+import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
 
@@ -133,6 +134,7 @@ export function TodayScreen({
         else delete m[setNumber];
         return { ...s, [key]: m };
       });
+      sfx("error");
       toast({ text: e instanceof ApiError ? e.message : "Couldn't save that set.", tone: "error" });
     }
   };
@@ -150,7 +152,13 @@ export function TodayScreen({
       await mutate("/api/sets", "DELETE", { programDayId: view.programDay.id, exerciseId: slot.exercise.id, date: viewDate, setNumber });
       toast({
         text: `Set ${setNumber} removed`,
-        action: { label: "Undo", run: () => void logSet(slot, setNumber, prev.weightKg, prev.reps) },
+        action: {
+          label: "Undo",
+          run: () => {
+            sfx("clank");
+            void logSet(slot, setNumber, prev.weightKg, prev.reps);
+          },
+        },
       });
     } catch {
       setLogs((s) => ({ ...s, [key]: { ...s[key], [setNumber]: prev } }));
@@ -217,7 +225,10 @@ export function TodayScreen({
           return (
             <button
               key={dow}
-              onClick={() => setSelected(d)}
+              onClick={() => {
+                sfx("tap");
+                setSelected(d);
+              }}
               aria-pressed={on}
               aria-label={`${DAY_NAMES[dow]}: ${rest ? "rest" : v.programDay.split}`}
               className={`press relative flex h-[62px] flex-col items-center justify-center rounded-2xl ${
@@ -238,7 +249,7 @@ export function TodayScreen({
       </nav>
 
       {!isToday && (
-        <button onClick={() => setSelected(localToday)} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
+        <button onClick={() => { sfx("tap"); setSelected(localToday); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
           Viewing {DAY_NAMES[dowOf(selected)]} · back to today
         </button>
       )}
@@ -253,7 +264,7 @@ export function TodayScreen({
             <p className="stagger-in rounded-3xl bg-surface p-4 text-[14px] text-chalk-2">The ab circuit shows up here on the day. It rotates A → B → C on its own.</p>
           )}
           {tomorrow && tomorrow.programDay.split !== "Rest" && (
-            <button onClick={() => setSelected(tomorrow.date)} className="stagger-in press block w-full rounded-3xl bg-surface p-4 text-left">
+            <button onClick={() => { sfx("tap"); setSelected(tomorrow.date); }} className="stagger-in press block w-full rounded-3xl bg-surface p-4 text-left">
               <div className="text-[12px] font-bold tracking-[0.14em] text-chalk-3 uppercase">Next day · {DAY_NAMES[tomorrow.programDay.dayOfWeek]}</div>
               <div className="mt-1 font-display text-[30px] leading-none font-extrabold uppercase">
                 {tomorrow.programDay.split} <span className="text-chalk-2">· {tomorrow.programDay.focus}</span>

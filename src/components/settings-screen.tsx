@@ -6,6 +6,7 @@ import { mutate, ApiError } from "@/lib/client-api";
 import { useToast } from "./toast";
 import { RULES } from "@/lib/program-data";
 import { daysBetween, longDate } from "@/lib/dates";
+import { sfx, setSoundEnabled, soundEnabled } from "@/lib/sound";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -25,15 +26,18 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
   const [start, setStart] = useState(programStart);
   const [meet, setMeet] = useState(meetDate ?? "");
   const [standalone, setStandalone] = useState(true);
+  const [sound, setSound] = useState(true);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- display mode is only known on the client
+    setSound(soundEnabled());
     setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
   }, []);
 
   const save = async (patch: { programStart?: string; meetDate?: string | null }) => {
     try {
       await mutate("/api/settings", "POST", patch);
+      sfx("tap");
       toast({ text: "Saved" });
       router.refresh();
     } catch (e) {
@@ -69,6 +73,27 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
         </Row>
       </section>
 
+      <section className="mt-3 overflow-hidden rounded-3xl bg-surface">
+        <Row label="Sound effects" hint="Quiet clicks and clanks. Follows the silent switch.">
+          <button
+            role="switch"
+            aria-checked={sound}
+            aria-label="Sound effects"
+            onClick={() => {
+              const next = !sound;
+              setSoundEnabled(next);
+              setSound(next);
+              if (next) sfx("clank");
+            }}
+            className={`press relative h-9 w-16 shrink-0 rounded-full transition-colors duration-200 ${sound ? "bg-red" : "bg-surface-3"}`}
+          >
+            <span
+              className={`absolute top-1 left-1 size-7 rounded-full bg-chalk shadow transition-transform duration-200 ${sound ? "translate-x-7" : ""}`}
+            />
+          </button>
+        </Row>
+      </section>
+
       <section className="mt-3 rounded-3xl bg-surface p-4">
         <h2 className="font-display text-[20px] font-bold uppercase">The rules</h2>
         <ul className="mt-2 space-y-1.5 text-[14px] leading-snug text-chalk-2">
@@ -97,6 +122,7 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
       <section className="mt-3 overflow-hidden rounded-3xl bg-surface">
         <button
           onClick={async () => {
+            sfx("close");
             await fetch("/api/session", { method: "DELETE" });
             window.location.href = "/lock";
           }}
