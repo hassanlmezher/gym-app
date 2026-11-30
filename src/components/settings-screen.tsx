@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { mutate, ApiError } from "@/lib/client-api";
 import { useToast } from "./toast";
 import { RULES } from "@/lib/program-data";
 import { daysBetween, longDate } from "@/lib/dates";
+import { DataSection } from "./data-section";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -21,7 +21,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export function SettingsScreen({ programStart, meetDate, today, week, deload }: { programStart: string; meetDate: string | null; today: string; week: number; deload: boolean }) {
   const toast = useToast();
-  const router = useRouter();
   const [start, setStart] = useState(programStart);
   const [meet, setMeet] = useState(meetDate ?? "");
   const [standalone, setStandalone] = useState(true);
@@ -35,7 +34,6 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
     try {
       await mutate("/api/settings", "POST", patch);
       toast({ text: "Saved" });
-      router.refresh();
     } catch (e) {
       toast({ text: e instanceof ApiError ? e.message : "Couldn't save.", tone: "error" });
     }
@@ -82,6 +80,8 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
         </ul>
       </section>
 
+      <DataSection />
+
       {!standalone && (
         <section className="mt-3 rounded-3xl bg-red p-4 text-chalk">
           <h2 className="font-display text-[20px] font-bold uppercase">Put it on your home screen</h2>
@@ -97,7 +97,9 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
       <section className="mt-3 overflow-hidden rounded-3xl bg-surface">
         <button
           onClick={async () => {
-            await fetch("/api/session", { method: "DELETE" });
+            // unlocking needs the server, so don't lock yourself out while offline
+            const res = await fetch("/api/session", { method: "DELETE" }).catch(() => null);
+            if (!res?.ok) return toast({ text: "You need a connection to lock the app.", tone: "error" });
             window.location.href = "/lock";
           }}
           className="press flex h-16 w-full items-center px-4 text-[15px] font-semibold text-red-ink"

@@ -7,12 +7,13 @@ Live: https://strengthlog-one.vercel.app
 ## What it does
 
 - **Today** opens on today's split (Mon Push · Tue Pull · Wed Legs · Thu Rest · Fri Upper · Sat Lower · Sun Rest) with sets, reps and rest built in. The week strip previews other days.
+- **Offline-first**: every entry is saved on the phone first, then synced to the database when there is a connection. Settings → Your data shows sync status and saves or restores a backup file.
 - **Logging**: tap a lift → animated demo, set chips, big weight/reps steppers (hold to accelerate), plates-per-side for barbell lifts, rest timer with chime.
 - **Progression**: top set +2.5 kg (upper, 5 kg on a barbell) / +5 kg (lower) after hitting the top of the rep range 2 sessions running; back-offs ~12.5% lighter; every 6th week deloads (−20%, one set fewer).
 - **Body**: one-tap weigh-in, 7-day average trend, flag when gaining >1%/week for 3 weeks.
 - **Abs**: A → B → C rotation advances when you mark the circuit done.
 - **History**: PR board (squat, bench, deadlift, weighted pull-up) with e1RM trend, past sessions.
-- **Offline**: service worker caches the app; sets logged offline queue on the phone and sync later.
+- **Offline**: service worker caches every screen; data lives in IndexedDB and unsent writes stay queued until the server confirms them.
 
 The program content lives in `src/lib/program-data.ts` (transcribed from the program doc). Exercise animations are a small 2D rig in `src/lib/figure/`.
 

@@ -1,15 +1,28 @@
-import "server-only";
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
-import { db, schema } from "@/db";
+/**
+ * Everything the screens show, computed from the on-device snapshot. Pure functions: no network,
+ * no database, so the app behaves the same with or without a connection.
+ */
+import type { Exercise, ProgramDay } from "@/db/schema";
 import { AB_ORDER, RULES, type AbKey, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
 
-const { exercises, programDays, setLogs, bodyweightLogs, abCycleState, appSettings } = schema;
-
-export async function getSettings() {
-  const [row] = await db.select().from(appSettings).where(eq(appSettings.id, 1));
-  return row ?? null;
+export interface SetRow {
+  programDayId: number;
+  exerciseId: number;
+  date: string;
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  isTopSet: boolean;
+}
+export interface Snapshot {
+  exercises: Exercise[];
+  programDays: ProgramDay[];
+  setLogs: SetRow[];
+  bodyweight: { date: string; weightKg: number }[];
+  ab: { pointer: string; lastCompletedDate: string | null; lastCompletedKey: string | null };
+  settings: { programStart: string; meetDate: string | null } | null;
 }
 
 export function programWeek(start: string | null | undefined, today: string) {
@@ -50,11 +63,9 @@ export interface DayView {
   deload: boolean;
 }
 
-type ExRow = typeof exercises.$inferSelect;
-type DayRow = typeof programDays.$inferSelect;
-type HistRow = { exerciseId: number; programDayId: number; date: string; setNumber: number; weightKg: number; reps: number };
+type HistRow = Omit<SetRow, "isTopSet">;
 
-function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, hist: HistRow[], programStart: string | null | undefined): DayView {
+function buildDayView(date: string, day: ProgramDay, bySlug: Map<string, Exercise>, hist: HistRow[], programStart: string | null | undefined): DayView {
   const { week, deload } = programWeek(programStart, date);
   const slots: SlotView[] = day.slots.map((slot, slotIndex) => {
     const ex = bySlug.get(slot.exercise)!;
@@ -100,38 +111,18 @@ function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, his
   };
 }
 
-/** Every view for a set of dates (the current week) in four queries. */
-export async function getDayViews(dates: string[]): Promise<DayView[]> {
+const byDateThenSet = (a: SetRow, b: SetRow) => (a.date === b.date ? a.setNumber - b.setNumber : a.date < b.date ? 1 : -1);
+
+export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   if (!dates.length) return [];
   const sorted = [...dates].sort();
   const since = addDays(sorted[0], -120); // ~16 weeks is plenty for the progression rule
-  const [days, exRows, settings, hist] = await Promise.all([
-    db.select().from(programDays),
-    db.select().from(exercises),
-    getSettings(),
-    db
-      .select({
-        exerciseId: setLogs.exerciseId,
-        programDayId: setLogs.programDayId,
-        date: setLogs.date,
-        setNumber: setLogs.setNumber,
-        weightKg: setLogs.weightKg,
-        reps: setLogs.reps,
-      })
-      .from(setLogs)
-      .where(and(gte(setLogs.date, since), lte(setLogs.date, sorted[sorted.length - 1])))
-      .orderBy(desc(setLogs.date), asc(setLogs.setNumber)),
-  ]);
-  const bySlug = new Map(exRows.map((e) => [e.slug, e]));
+  const hist = snap.setLogs.filter((h) => h.date >= since && h.date <= sorted[sorted.length - 1]).sort(byDateThenSet);
+  const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
   return dates.flatMap((date) => {
-    const day = days.find((d) => d.dayOfWeek === dowOf(date));
-    return day ? [buildDayView(date, day, bySlug, hist, settings?.programStart)] : [];
+    const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
+    return day ? [buildDayView(date, day, bySlug, hist, snap.settings?.programStart)] : [];
   });
-}
-
-export async function getDayView(date: string): Promise<DayView | null> {
-  const [v] = await getDayViews([date]);
-  return v ?? null;
 }
 
 /* ───────── ab rotation ───────── */
@@ -146,12 +137,8 @@ export interface AbState {
   lastCompletedDate: string | null;
 }
 
-export async function getAbState(today: string): Promise<AbState> {
-  let [row] = await db.select().from(abCycleState).where(eq(abCycleState.id, 1));
-  if (!row) {
-    [row] = await db.insert(abCycleState).values({ id: 1, pointer: "A" }).onConflictDoNothing().returning();
-    row ??= { id: 1, pointer: "A", lastCompletedDate: null, lastCompletedKey: null };
-  }
+export function getAbState(snap: Snapshot, today: string): AbState {
+  const row = snap.ab;
   const pointer = (AB_ORDER.includes(row.pointer as AbKey) ? row.pointer : "A") as AbKey;
   if (row.lastCompletedDate === today && row.lastCompletedKey) {
     return { key: row.lastCompletedKey as AbKey, done: true, next: pointer, lastCompletedDate: row.lastCompletedDate };
@@ -162,38 +149,24 @@ export async function getAbState(today: string): Promise<AbState> {
 
 /* ───────── bodyweight ───────── */
 
-export async function getBodyweight(limit = 400) {
-  const rows = await db
-    .select({ date: bodyweightLogs.date, weightKg: bodyweightLogs.weightKg })
-    .from(bodyweightLogs)
-    .orderBy(desc(bodyweightLogs.date))
-    .limit(limit);
-  return rows.reverse();
+export function getBodyweight(snap: Snapshot, limit = 400) {
+  return [...snap.bodyweight].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-limit);
 }
 
 /* ───────── history + PRs ───────── */
 
-export async function getSessions(limit = 60) {
-  const rows = await db
-    .select({
-      date: setLogs.date,
-      programDayId: setLogs.programDayId,
-      split: programDays.split,
-      focus: programDays.focus,
-      exerciseId: setLogs.exerciseId,
-      exercise: exercises.name,
-      isMainLift: exercises.isMainLift,
-      addedWeight: exercises.addedWeight,
-      setNumber: setLogs.setNumber,
-      weightKg: setLogs.weightKg,
-      reps: setLogs.reps,
-      isTopSet: setLogs.isTopSet,
-    })
-    .from(setLogs)
-    .innerJoin(programDays, eq(programDays.id, setLogs.programDayId))
-    .innerJoin(exercises, eq(exercises.id, setLogs.exerciseId))
-    .where(gte(setLogs.date, addDays(new Date().toISOString().slice(0, 10), -limit * 3)))
-    .orderBy(desc(setLogs.date), asc(setLogs.exerciseId), asc(setLogs.setNumber));
+export function getSessions(snap: Snapshot, limit = 60) {
+  const days = new Map(snap.programDays.map((d) => [d.id, d]));
+  const exs = new Map(snap.exercises.map((e) => [e.id, e]));
+  const since = addDays(new Date().toISOString().slice(0, 10), -limit * 3);
+  const rows = snap.setLogs
+    .filter((r) => r.date >= since && days.has(r.programDayId) && exs.has(r.exerciseId))
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.exerciseId - b.exerciseId || a.setNumber - b.setNumber))
+    .map((r) => {
+      const d = days.get(r.programDayId)!;
+      const e = exs.get(r.exerciseId)!;
+      return { ...r, split: d.split, focus: d.focus, exercise: e.name, isMainLift: e.isMainLift, addedWeight: e.addedWeight };
+    });
 
   type Ex = { exerciseId: number; name: string; isMainLift: boolean; addedWeight: boolean; sets: { setNumber: number; weightKg: number; reps: number; isTopSet: boolean }[] };
   const sessions: { date: string; split: string; focus: string; volume: number; exercises: Ex[] }[] = [];
@@ -224,14 +197,9 @@ export interface LiftPR {
   series: { date: string; e1rm: number; weightKg: number; reps: number }[];
 }
 
-export async function getPRs(): Promise<LiftPR[]> {
-  const mains = await db.select().from(exercises).where(eq(exercises.isMainLift, true));
-  if (!mains.length) return [];
-  const rows = await db
-    .select({ exerciseId: setLogs.exerciseId, date: setLogs.date, weightKg: setLogs.weightKg, reps: setLogs.reps })
-    .from(setLogs)
-    .where(inArray(setLogs.exerciseId, mains.map((m) => m.id)))
-    .orderBy(asc(setLogs.date));
+export function getPRs(snap: Snapshot): LiftPR[] {
+  const mains = snap.exercises.filter((e) => e.isMainLift);
+  const rows = [...snap.setLogs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const order = ["squat", "bench-press", "deadlift", "weighted-pullup"];
   return mains
