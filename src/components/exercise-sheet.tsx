@@ -6,6 +6,8 @@ import { useGSAP } from "@gsap/react";
 import Counter from "./reactbits/Counter";
 import ClickSpark, { type ClickSparkHandle } from "./reactbits/ClickSpark";
 import { LiftDemo } from "./lift-demo";
+import { BARBELL, snap, weightGrid } from "@/lib/progression";
+import { RULES } from "@/lib/program-data";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, primeAudio, fmtClock } from "./rest-timer";
@@ -14,8 +16,6 @@ import type { SlotView } from "@/lib/queries";
 import { sfx } from "@/lib/sound";
 
 gsap.registerPlugin(useGSAP);
-
-export const BARBELL = new Set(["bench", "incline-bench", "squat", "deadlift", "rdl", "barbell-row"]);
 
 export type LoggedMap = Record<number, { weightKg: number; reps: number }>;
 
@@ -97,14 +97,15 @@ export function ExerciseSheet({
 }) {
   const { exercise: ex, sets, suggestion } = slot;
   const barbell = BARBELL.has(ex.pattern);
-  const step = ex.perHand ? 2 : 2.5;
+  const grid = weightGrid(ex);
+  const { step } = grid;
   const firstOpen = sets.findIndex((_, i) => !logged[i + 1]);
   const [active, setActive] = useState(firstOpen === -1 ? sets.length - 1 : firstOpen);
   const allDone = sets.every((_, i) => logged[i + 1]);
 
-  const FIRST: Record<string, number> = { "lateral-raise": 5, "face-pull": 15, curl: 10, "hammer-curl": 12, "overhead-ext": 15 };
-  const firstTime = FIRST[ex.pattern] ?? (barbell ? 20 : ex.addedWeight ? 0 : ex.perHand ? 12 : 20);
-  const startWeight = (i: number) => logged[i + 1]?.weightKg ?? suggestion.weights[i] ?? firstTime;
+  const FIRST: Record<string, number> = { "lateral-raise": 5, "face-pull": 15, curl: 10, "hammer-curl": 12.5, "overhead-ext": 15 };
+  const firstTime = FIRST[ex.pattern] ?? (barbell ? 20 : ex.addedWeight ? 0 : ex.perHand ? 12.5 : 20);
+  const startWeight = (i: number) => logged[i + 1]?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
   const startReps = (i: number) => logged[i + 1]?.reps ?? sets[i].repMax;
   const [weights, setWeights] = useState(() => sets.map((_, i) => startWeight(i)));
   const [reps, setReps] = useState(() => sets.map((_, i) => startReps(i)));
@@ -113,7 +114,7 @@ export function ExerciseSheet({
   // When the top set gets logged at a new weight, carry back-off weights along with it.
   const carryBackoff = (w: number) => {
     if (sets[0]?.kind !== "top") return;
-    setWeights((ws) => ws.map((x, i) => (i > 0 && !logged[i + 1] && sets[i].kind === "backoff" ? Math.max(0, Math.round((w * 0.875) / 2.5) * 2.5) : x)));
+    setWeights((ws) => ws.map((x, i) => (i > 0 && !logged[i + 1] && sets[i].kind === "backoff" ? snap(w * RULES.backoffFactor, grid) : x)));
   };
 
   const root = useRef<HTMLDivElement>(null);
@@ -199,7 +200,9 @@ export function ExerciseSheet({
   const bump = (d: number) => {
     haptic();
     sfx(d > 0 ? "up" : "down");
-    setWeights((ws) => ws.map((x, i) => (i === active ? Math.max(0, Math.round((x + d) * 100) / 100) : x)));
+    // Next loadable weight in that direction, even if the current one is off the grid.
+    const next = (x: number) => (d > 0 ? Math.floor(x / step + 1e-6) + 1 : Math.ceil(x / step - 1e-6) - 1) * step;
+    setWeights((ws) => ws.map((x, i) => (i === active ? Math.max(grid.min, next(x)) : x)));
   };
   const bumpReps = (d: number) => {
     haptic();
@@ -355,7 +358,7 @@ export function ExerciseSheet({
                     defaultValue={fmtKg(w)}
                     onBlur={(e) => {
                       const v = parseFloat(e.target.value.replace(",", "."));
-                      if (Number.isFinite(v) && v >= 0 && v <= 600) setWeights((ws) => ws.map((x, i) => (i === active ? v : x)));
+                      if (Number.isFinite(v) && v >= 0 && v <= 600) setWeights((ws) => ws.map((x, i) => (i === active ? snap(v, grid) : x)));
                       setEditing(false);
                     }}
                     onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}

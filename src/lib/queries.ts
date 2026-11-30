@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { AB_ORDER, RULES, type AbKey, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
-import { e1rm, suggest, type Suggestion } from "./progression";
+import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
 
 const { exercises, programDays, setLogs, bodyweightLogs, abCycleState, appSettings } = schema;
 
@@ -80,7 +80,7 @@ function buildDayView(date: string, day: DayRow, bySlug: Map<string, ExRow>, his
       note: slot.note,
       sets,
       droppedSets,
-      suggestion: suggest(sets, past, ex.bodyPart, { deload, fallback: past.length ? null : other }),
+      suggestion: suggest(sets, past, ex.bodyPart, { grid: weightGrid(ex), deload, fallback: past.length ? null : other }),
       logged: today.map((t) => ({ setNumber: t.setNumber, weightKg: t.weightKg, reps: t.reps })),
     };
   });

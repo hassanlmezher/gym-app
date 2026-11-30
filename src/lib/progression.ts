@@ -9,6 +9,24 @@ export interface LoggedSet {
 
 export const roundTo = (kg: number, step = 2.5) => Math.round(kg / step) * step;
 
+export const BARBELL = new Set(["bench", "incline-bench", "squat", "deadlift", "rdl", "barbell-row"]);
+
+export interface WeightGrid {
+  step: number;
+  min: number;
+}
+
+/**
+ * Loadable weights. Dumbbells, stacks and belt plates move in 2.5 kg.
+ * The smallest barbell plate is 2.5 kg per side, so a barbell moves in 5 kg from the 20 kg bar.
+ */
+export function weightGrid(ex: { pattern: string; addedWeight: boolean }): WeightGrid {
+  if (BARBELL.has(ex.pattern)) return { step: 5, min: 20 };
+  return { step: 2.5, min: ex.addedWeight ? 0 : 2.5 };
+}
+
+export const snap = (kg: number, g: WeightGrid) => Math.max(g.min, roundTo(kg, g.step));
+
 /** Epley estimated 1RM */
 export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
 
@@ -33,8 +51,9 @@ export function suggest(
   sets: SetPrescription[],
   history: LoggedSet[], // this exercise on this program day, any order
   bodyPart: string,
-  opts: { deload?: boolean; fallback?: LoggedSet | null } = {},
+  opts: { grid: WeightGrid; deload?: boolean; fallback?: LoggedSet | null },
 ): Suggestion {
+  const { grid } = opts;
   const byDate = new Map<string, LoggedSet[]>();
   for (const h of history) {
     const arr = byDate.get(h.date) ?? [];
@@ -44,7 +63,7 @@ export function suggest(
   const sessions = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, s]) => ({ date, sets: s.sort((x, y) => x.setNumber - y.setNumber) }));
 
   const hasTop = sets[0]?.kind === "top";
-  const inc = bodyPart === "lower" ? RULES.incrementLower : RULES.incrementUpper;
+  const inc = Math.max(grid.step, bodyPart === "lower" ? RULES.incrementLower : RULES.incrementUpper);
   const first = sessions[0]?.sets.find((s) => s.setNumber === 1) ?? sessions[0]?.sets[0];
 
   let base: number | null = null;
@@ -78,20 +97,20 @@ export function suggest(
   }
 
   if (base != null && opts.deload) {
-    base = roundTo(base * RULES.deloadFactor);
+    base = snap(base * RULES.deloadFactor, grid);
     reason = "deload";
     delta = undefined;
   }
 
   const weights = sets.map((p, i) => {
     if (base == null) return null;
-    if (hasTop && p.kind === "backoff") return Math.max(0, roundTo(base * RULES.backoffFactor));
+    if (hasTop && p.kind === "backoff") return snap(base * RULES.backoffFactor, grid);
     if (!hasTop && i > 0) {
       // straight sets: keep what was used last time for that set when repeating
       const prev = sessions[0]?.sets.find((s) => s.setNumber === i + 1);
-      if (reason === "repeat" && prev) return prev.weightKg;
+      if (reason === "repeat" && prev) return snap(prev.weightKg, grid);
     }
-    return base;
+    return snap(base, grid);
   });
 
   return {
@@ -110,7 +129,6 @@ export const PLATES = [
   { kg: 10, color: "#2f9a4f", h: 0.8, w: 5.5 },
   { kg: 5, color: "#ece6da", h: 0.62, w: 4.5 },
   { kg: 2.5, color: "#1c1d1f", h: 0.52, w: 4 },
-  { kg: 1.25, color: "#9aa0a6", h: 0.45, w: 3.2 },
 ] as const;
 
 export function platesPerSide(total: number, bar = 20) {

@@ -100,7 +100,7 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
           <li>One heavy top set, then back-offs ~12.5% lighter.</li>
           <li>Stop 1 rep short (RPE 9). Never grind squats or pulls.</li>
           <li>
-            Hit the top of the rep range 2 sessions running → +{RULES.incrementUpper} kg upper, +{RULES.incrementLower} kg lower.
+            Hit the top of the rep range 2 sessions running → +{RULES.incrementUpper} kg upper (5 kg on a barbell), +{RULES.incrementLower} kg lower.
           </li>
           <li>Every {RULES.deloadEvery}th week: top sets −20%, one set fewer. The app does it for you.</li>
           <li>Ab circuit A → B → C rotates by itself when you mark it done.</li>
