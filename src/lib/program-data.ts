@@ -219,7 +219,7 @@ export const AB_DAYS: Record<AbKey, AbMove[]> = {
   ],
   B: [
     { zone: "Upper abs", name: "Full Sit-Ups", prescription: "3 × AMRAP", pattern: "situp" },
-    { zone: "Side / obliques", name: "Heel Touches", cue: "Shoulders up, reach side to side for each heel", prescription: "3 × AMRAP each side", pattern: "heel-touch" },
+    { zone: "Side / obliques", name: "Heel Touches", cue: "Shoulders up, reach side to side for each heel", prescription: "3 × 30–45 sec", pattern: "heel-touch", seconds: 45 },
     { zone: "Lower abs", name: "Flutter Kicks", prescription: "3 × 30–45 sec", pattern: "flutter-kick", seconds: 45 },
   ],
   C: [
