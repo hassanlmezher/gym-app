@@ -3,7 +3,7 @@
  * no database, so the app behaves the same with or without a connection.
  */
 import type { Exercise, ProgramDay } from "@/db/schema";
-import { asAbKey, rotateAb, type AbRow } from "./ab";
+import { asAbKey, rotateAb, type AbRow, type AbSets } from "./ab";
 import { RULES, type AbKey, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
@@ -146,6 +146,10 @@ export interface AbState {
   done: boolean;
   /** what comes after it */
   next: AbKey;
+  /** sets saved for this day */
+  sets: AbSets;
+  /** the previous time this circuit was done with sets recorded */
+  last: { date: string; sets: AbSets } | null;
 }
 
 /** The circuit for any day: what was done then, or where the rotation will be if every day is trained. */
@@ -153,7 +157,12 @@ export function getAbState(snap: Snapshot, date: string, today: string): AbState
   const history = snap.ab.history ?? {};
   let key = history[date] ? asAbKey(history[date]) : asAbKey(snap.ab.pointer);
   if (!history[date] && date > today) key = rotateAb(key, daysBetween(today, date) - (history[today] ? 1 : 0));
-  return { key, done: !!history[date], next: rotateAb(key, 1) };
+  const counts = snap.ab.setCounts ?? {};
+  const prev = Object.keys(counts)
+    .filter((d) => d < date && history[d] === key && Object.keys(counts[d]).length)
+    .sort()
+    .pop();
+  return { key, done: !!history[date], next: rotateAb(key, 1), sets: counts[date] ?? {}, last: prev ? { date: prev, sets: counts[prev] } : null };
 }
 
 /* ───────── streak ───────── */

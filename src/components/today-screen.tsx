@@ -153,9 +153,9 @@ export function TodayScreen({
   const ab = abs[viewDate];
   // the circuit can't be ticked off before its day
   const future = viewDate > today;
-  const writeAb = async (method: "POST" | "DELETE") => {
+  const writeAb = async (method: "POST" | "DELETE", sets?: Record<string, number>) => {
     try {
-      await mutate("/api/abs", method, { date: viewDate });
+      await mutate("/api/abs", method, { date: viewDate, sets });
     } catch {
       toast({ text: "Couldn't save the circuit.", tone: "error" });
     }
@@ -353,7 +353,7 @@ export function TodayScreen({
           onNext={nextSlotIndex >= 0 ? () => setOpenSlot(nextSlotIndex) : undefined}
         />
       )}
-      {abOpen && <AbSheet abKey={ab.key} done={ab.done} next={ab.next} onDone={() => void writeAb("POST")} onUndo={() => void writeAb("DELETE")} onClose={() => setAbOpen(false)} />}
+      {abOpen && <AbSheet date={viewDate} abKey={ab.key} done={ab.done} next={ab.next} saved={ab.sets} last={ab.last} onDone={(sets) => void writeAb("POST", sets)} onUndo={() => void writeAb("DELETE")} onClose={() => setAbOpen(false)} />}
     </div>
   );
 }

@@ -87,6 +87,8 @@ export const abCycleState = pgTable("ab_cycle_state", {
   lastCompletedKey: text("last_completed_key"),
   /** every day the abs were done: date → circuit */
   history: jsonb("history").$type<Record<string, string>>().notNull().default({}),
+  /** sets done per move: date → move name → count */
+  setCounts: jsonb("set_counts").$type<Record<string, Record<string, number>>>().notNull().default({}),
 });
 
 /** single-row app settings: program start (drives deload weeks) + meet date */

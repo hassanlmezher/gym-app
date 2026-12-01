@@ -1,0 +1,1 @@
+ALTER TABLE "ab_cycle_state" ADD COLUMN "set_counts" jsonb DEFAULT '{}'::jsonb NOT NULL;

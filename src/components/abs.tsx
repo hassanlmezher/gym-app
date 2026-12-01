@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { AB_DAYS, type AbKey } from "@/lib/program-data";
+import { AB_DAYS, type AbKey, type AbMove } from "@/lib/program-data";
+import type { AbSets } from "@/lib/ab";
+import { shortDate } from "@/lib/dates";
+import { AbRunner } from "./ab-runner";
 import { LiftDemo } from "./lift-demo";
 import { IconCheck, IconChevronDown, IconChevronRight, IconUndo } from "./icons";
 import { haptic } from "@/lib/haptics";
@@ -60,7 +63,27 @@ export function AbCard({
   );
 }
 
+/** Sets counted but not yet saved with "Circuit done", kept on the phone. */
+interface Draft {
+  sets: AbSets;
+  restUntil: number;
+}
+const draftKey = (date: string) => `sl-ab-v1:${date}`;
+function readDraft(date: string, fallback: AbSets): Draft {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(date)) || "null") as Draft | null;
+    if (d?.sets) return d;
+  } catch {
+    /* ignore */
+  }
+  return { sets: fallback, restUntil: 0 };
+}
+const setsLabel = (n: number) => `${n} ${n === 1 ? "set" : "sets"}`;
+
 export function AbSheet({
+  date,
+  saved,
+  last,
   abKey,
   done,
   next,
@@ -71,13 +94,24 @@ export function AbSheet({
   abKey: AbKey;
   done: boolean;
   next: AbKey;
-  onDone: () => void;
+  date: string;
+  saved: AbSets;
+  last: { date: string; sets: AbSets } | null;
+  onDone: (sets: AbSets) => void;
   onUndo: () => void;
   onClose: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const moves = AB_DAYS[abKey];
+  const [draft, setDraft] = useState(() => readDraft(date, saved));
+  const [running, setRunning] = useState<AbMove | null>(null);
+  const counts = done ? saved : draft.sets;
+
+  const keep = (d: Draft) => {
+    setDraft(d);
+    localStorage.setItem(draftKey(date), JSON.stringify(d));
+  };
 
   useGSAP(
     () => {
@@ -130,11 +164,12 @@ export function AbSheet({
         </div>
         <div className="scroll-area flex-1 px-4">
           <p className="pb-3 text-[13px] leading-snug text-chalk-2">
-            3 rounds. Each move as many clean reps as you can, or the time shown. Slow the tempo once a set stops being hard.
+            3 rounds. Tap a move to start a set. 40 sec rest after every set.
           </p>
           <ol className="space-y-3 pb-4">
             {moves.map((m) => (
               <li key={m.name} className="ab-move overflow-hidden rounded-2xl bg-bg">
+                <button type="button" disabled={done} onClick={() => { haptic(); setRunning(m); }} className="press block w-full text-left">
                 <LiftDemo pattern={m.pattern} label={m.name} className="block h-[130px] w-full" />
                 <div className="flex items-end justify-between gap-3 px-4 pb-3">
                   <div className="min-w-0">
@@ -144,6 +179,11 @@ export function AbSheet({
                   </div>
                   <div className="shrink-0 text-right font-display text-[20px] font-bold text-chalk tnum">{m.prescription}</div>
                 </div>
+                <div className="flex items-center justify-between gap-3 border-t border-line/60 px-4 py-2.5 text-[13px]">
+                  <span className="text-chalk-3">{last?.sets[m.name] ? `Last time: ${setsLabel(last.sets[m.name])} · ${shortDate(last.date)}` : "No sets saved yet"}</span>
+                  <span className={`shrink-0 font-bold uppercase tnum ${counts[m.name] ? "text-red-ink" : "text-chalk-2"}`}>{setsLabel(counts[m.name] ?? 0)} done</span>
+                </div>
+                </button>
               </li>
             ))}
           </ol>
@@ -154,6 +194,7 @@ export function AbSheet({
               <button
                 onClick={() => {
                   haptic();
+                  keep({ sets: saved, restUntil: 0 });
                   onUndo();
                 }}
                 aria-label="Undo circuit done"
@@ -169,7 +210,8 @@ export function AbSheet({
             <button
               onClick={() => {
                 haptic("thud");
-                onDone();
+                onDone(draft.sets);
+                localStorage.removeItem(draftKey(date));
                 setTimeout(close, 650);
               }}
               className="press flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-red font-display text-[22px] font-extrabold tracking-wide text-chalk uppercase shadow-[0_8px_24px_rgb(224_38_47/0.35)]"
@@ -179,6 +221,15 @@ export function AbSheet({
           )}
         </div>
       </div>
+      {running && (
+        <AbRunner
+          move={running}
+          sets={draft.sets[running.name] ?? 0}
+          restUntil={draft.restUntil}
+          onSet={(restUntil) => keep({ restUntil, sets: { ...draft.sets, [running.name]: (draft.sets[running.name] ?? 0) + 1 } })}
+          onClose={() => setRunning(null)}
+        />
+      )}
     </div>
   );
 }

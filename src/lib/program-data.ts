@@ -207,7 +207,8 @@ export interface AbMove {
   cue?: string;
   prescription: string; // "3 × AMRAP"
   pattern: AbPattern;
-  timed?: boolean;
+  /** seconds per set, for moves done on the clock */
+  seconds?: number;
 }
 
 export const AB_DAYS: Record<AbKey, AbMove[]> = {
@@ -219,7 +220,7 @@ export const AB_DAYS: Record<AbKey, AbMove[]> = {
   B: [
     { zone: "Upper abs", name: "Full Sit-Ups", prescription: "3 × AMRAP", pattern: "situp" },
     { zone: "Side / obliques", name: "Side Plank with Hip Dips", prescription: "3 × AMRAP each side", pattern: "side-plank-dip" },
-    { zone: "Lower abs", name: "Flutter Kicks", prescription: "3 × 30–45 sec", pattern: "flutter-kick", timed: true },
+    { zone: "Lower abs", name: "Flutter Kicks", prescription: "3 × 30–45 sec", pattern: "flutter-kick", seconds: 45 },
   ],
   C: [
     { zone: "Upper abs", name: "Slow Mountain Climbers", cue: "Controlled, not sprinted", prescription: "3 × AMRAP", pattern: "mountain-climber" },

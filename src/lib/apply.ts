@@ -26,8 +26,8 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
     return { ...s, bodyweight: post ? [...rest, { date: row.date, weightKg: Math.round(row.weightKg * 10) / 10 }] : rest };
   }
   if (op.url === "/api/abs") {
-    const { date } = op.body as { date: string };
-    return { ...s, ab: toggleAb(s.ab, date, post) };
+    const { date, sets } = op.body as { date: string; sets?: unknown };
+    return { ...s, ab: toggleAb(s.ab, date, post, sets) };
   }
   if (op.url === "/api/settings" && s.settings) return { ...s, settings: { ...s.settings, ...(op.body as object) } };
   return s;

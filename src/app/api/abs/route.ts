@@ -20,10 +20,10 @@ async function write(req: Request, done: boolean) {
   const b = await req.json().catch(() => ({}));
   if (!isISODate(b.date)) return bad("Bad date.");
   const row = await current();
-  const next = toggleAb(row, b.date, done);
+  const next = toggleAb(row, b.date, done, b.sets);
   if (next !== row) {
-    const { pointer, history, lastCompletedDate, lastCompletedKey } = next;
-    await db.update(abCycleState).set({ pointer, history, lastCompletedDate, lastCompletedKey }).where(eq(abCycleState.id, 1));
+    const { pointer, history, setCounts, lastCompletedDate, lastCompletedKey } = next;
+    await db.update(abCycleState).set({ pointer, history, setCounts, lastCompletedDate, lastCompletedKey }).where(eq(abCycleState.id, 1));
   }
   return NextResponse.json({ ok: true, pointer: next.pointer });
 }
