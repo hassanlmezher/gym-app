@@ -410,14 +410,14 @@ export const ABS: Record<AbPattern, Motion> = {
     back: 1.5,
     holdB: 0.25,
   },
-  // Side plank hip dips: forearm under the shoulder, body in one line, lower the hip toward the floor and drive it up.
-  "side-plank-dip": {
-    viewBox: "36 30 196 120",
-    a: { hip: [124, 116], torso: -101, head: -8, armN: { a: [0, 90] }, armF: { a: [176, 176] }, legN: { a: [73, 73] }, footN: 170 },
-    b: { hip: [124, 130], torso: -114, head: -2, armN: { a: [-10, 90] }, armF: { a: [170, 170] }, legN: { a: [83, 83] }, footN: 176 },
-    go: 0.8,
-    back: 1.0,
-    holdA: 0.45,
+  // Heel touches: knees bent, shoulders just off the floor, reach along the side toward the heel.
+  "heel-touch": {
+    viewBox: ABV,
+    a: { hip: FLOOR_HIP, torso: -104, head: 12, armN: { a: [118, 100] }, legN: { t: [160, A], p: [0, -1] }, legF: { t: [156, A], p: [0, -1] } },
+    b: { hip: FLOOR_HIP, torso: -116, head: 16, armN: { a: [94, 92] }, legN: { t: [160, A], p: [0, -1] }, legF: { t: [156, A], p: [0, -1] } },
+    go: 0.7,
+    back: 0.7,
+    holdB: 0.2,
   },
   // Flutter kicks: lower back pressed down, straight legs kick small and fast just off the floor.
   "flutter-kick": {

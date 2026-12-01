@@ -195,7 +195,7 @@ export type AbPattern =
   | "bicycle"
   | "reverse-crunch"
   | "situp"
-  | "side-plank-dip"
+  | "heel-touch"
   | "flutter-kick"
   | "mountain-climber"
   | "russian-twist"
@@ -219,7 +219,7 @@ export const AB_DAYS: Record<AbKey, AbMove[]> = {
   ],
   B: [
     { zone: "Upper abs", name: "Full Sit-Ups", prescription: "3 × AMRAP", pattern: "situp" },
-    { zone: "Side / obliques", name: "Side Plank with Hip Dips", prescription: "3 × AMRAP each side", pattern: "side-plank-dip" },
+    { zone: "Side / obliques", name: "Heel Touches", cue: "Shoulders up, reach side to side for each heel", prescription: "3 × AMRAP each side", pattern: "heel-touch" },
     { zone: "Lower abs", name: "Flutter Kicks", prescription: "3 × 30–45 sec", pattern: "flutter-kick", seconds: 45 },
   ],
   C: [
