@@ -159,8 +159,9 @@ export function getAbState(snap: Snapshot, date: string, today: string): AbState
 /* ───────── streak ───────── */
 
 const FIRST_GYM_DAY = "2026-07-11";
-/** Every day from the first one up to here counts: it predates the app's tracking. */
+/** Days up to here predate the app's tracking and are worth a fixed 3 months 22 days. */
 const COUNTED_THROUGH = "2026-11-30";
+const COUNTED_DAYS = 114;
 
 /** A day is complete when every prescribed set is logged and the abs are done (rest days: abs only). */
 function dayComplete(snap: Snapshot, date: string) {
@@ -187,7 +188,7 @@ function calendarSpan(start: string, count: number) {
 }
 
 export function getStreak(snap: Snapshot, today: string) {
-  let count = daysBetween(FIRST_GYM_DAY, COUNTED_THROUGH) + 1;
+  let count = COUNTED_DAYS;
   for (let d = addDays(COUNTED_THROUGH, 1); d <= today; d = addDays(d, 1)) if (dayComplete(snap, d)) count++;
   return { count, since: FIRST_GYM_DAY, todayDone: dayComplete(snap, today), ...calendarSpan(FIRST_GYM_DAY, count) };
 }
