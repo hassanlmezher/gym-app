@@ -178,6 +178,34 @@ export const LIFTS: Record<Pattern, Motion> = {
     holdB: 0.35,
     front: barbell,
   },
+  // Pendlay row: back near parallel, bar dead-stops on the floor every rep, exploded up into the lower ribs.
+  "pendlay-row": {
+    a: { hip: [98, 86], torso: 98, head: -24, armN: { t: [137, 124], p: [-1, 0] }, legN: { t: [126, A], p: [1, -0.25] }, legF: { t: [121, A], p: [1, -0.25] } },
+    b: { hip: [98, 86], torso: 100, head: -24, armN: { t: [121, 94], p: [-0.5, -1] }, legN: { t: [126, A], p: [1, -0.25] }, legF: { t: [121, A], p: [1, -0.25] } },
+    go: 0.45,
+    back: 0.75,
+    holdA: 0.55,
+    holdB: 0.12,
+    front: barbell,
+  },
+  // Lat pulldown: thighs locked under the pad, chest up, bar from arms' length overhead to the top of the chest.
+  "lat-pulldown": {
+    viewBox: "0 -26 240 176",
+    a: { hip: [104, 108], torso: 184, head: -4, armN: { s: [9, -48], p: [0.2, 1] }, legN: { t: [144, A], p: [0.3, -1] }, legF: { t: [140, A], p: [0.3, -1] } },
+    b: { hip: [104, 108], torso: 194, head: -10, armN: { s: [13, 4], p: [-0.6, 1] }, legN: { t: [144, A], p: [0.3, -1] }, legF: { t: [140, A], p: [0.3, -1] } },
+    go: 0.9,
+    back: 1.4,
+    holdB: 0.35,
+    behind: (j) => [
+      { k: "line", a: [88, 116], b: [124, 116], w: 7, tone: "pad" },
+      { k: "line", a: [104, 119], b: [104, GROUND], w: 4, tone: "frame" },
+      { k: "line", a: [128, 92], b: [148, 92], w: 7, tone: "pad" },
+      { k: "line", a: [188, -26], b: [188, GROUND], w: 6, tone: "frame" },
+      { k: "line", a: [118, -18], b: [188, -18], w: 4, tone: "frame" },
+      ...cable([118, -18])(j),
+    ],
+    front: (j) => [{ k: "line", a: [hand(j)[0] - 9, hand(j)[1] - 2], b: [hand(j)[0] + 9, hand(j)[1] - 2], w: 3.5, tone: "steel" }],
+  },
   // Chest-supported machine row: arms long → handles to the ribs, elbows back past the torso.
   "machine-row": {
     a: { hip: [98, 104], torso: 172, armN: { s: [42, 6], p: [-0.3, 1] }, legN: { t: [140, A], p: [0.3, -1] }, legF: { t: [136, A], p: [0.3, -1] } },

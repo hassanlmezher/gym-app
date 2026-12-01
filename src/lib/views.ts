@@ -256,7 +256,7 @@ export function getPRs(snap: Snapshot): LiftPR[] {
   const mains = snap.exercises.filter((e) => e.isMainLift);
   const rows = [...snap.setLogs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  const order = ["squat", "bench-press", "deadlift", "weighted-pullup"];
+  const order = ["squat", "bench-press", "deadlift", "pendlay-row"];
   return mains
     .sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug))
     .map((m) => {

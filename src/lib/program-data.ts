@@ -15,6 +15,8 @@ export type Pattern =
   | "lateral-raise"
   | "pullup"
   | "barbell-row"
+  | "pendlay-row"
+  | "lat-pulldown"
   | "machine-row"
   | "cable-row"
   | "face-pull"
@@ -79,8 +81,11 @@ export const EXERCISES: ExerciseSeed[] = [
   { slug: "db-shoulder-press", name: "Dumbbell Shoulder Press", bodyPart: "upper", category: "press", pattern: "ohp", perHand: true },
   { slug: "cable-pushdown", name: "Cable Triceps Pushdowns", bodyPart: "upper", category: "press", pattern: "pushdown" },
   { slug: "cable-lateral-raise", name: "Cable Lateral Raises", bodyPart: "upper", category: "press", pattern: "lateral-raise" },
-  { slug: "weighted-pullup", name: "Weighted Pull-Ups", bodyPart: "upper", category: "pull", pattern: "pullup", isMainLift: true, addedWeight: true, notes: "Log the weight on the belt. Dead hang to chin over bar." },
+  // Dropped from the program (doc rev 16+): kept so past sessions still show in History.
+  { slug: "weighted-pullup", name: "Weighted Pull-Ups", bodyPart: "upper", category: "pull", pattern: "pullup", addedWeight: true, notes: "Log the weight on the belt. Dead hang to chin over bar." },
   { slug: "barbell-row", name: "Barbell Row", bodyPart: "upper", category: "pull", pattern: "barbell-row" },
+  { slug: "pendlay-row", name: "Pendlay Row", bodyPart: "upper", category: "pull", pattern: "pendlay-row", isMainLift: true, notes: "Back flat, bar dead-stops on the floor every rep. Explode it into the lower ribs." },
+  { slug: "lat-pulldown", name: "Lat Pulldown", bodyPart: "upper", category: "pull", pattern: "lat-pulldown", notes: "Chest up, pull the bar to the top of the chest, elbows drive down to the ribs." },
   { slug: "machine-row", name: "Machine Row", bodyPart: "upper", category: "pull", pattern: "machine-row" },
   { slug: "face-pull", name: "Face Pulls", bodyPart: "upper", category: "pull", pattern: "face-pull" },
   { slug: "db-curl", name: "Dumbbell Curls", bodyPart: "upper", category: "pull", pattern: "curl", perHand: true },
@@ -121,10 +126,10 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     dayOfWeek: 2,
     name: "Tuesday",
     split: "Pull",
-    focus: "Weighted Pull-Up Day",
+    focus: "Row Day",
     slots: [
-      { exercise: "weighted-pullup", sets: [...s("top", 1, 2, 4, 240), ...s("backoff", 3, 5, 7, 180)] },
-      { exercise: "barbell-row", sets: s("work", 3, 6, 8, 180) },
+      { exercise: "pendlay-row", sets: [...s("top", 1, 3, 5, 240), ...s("backoff", 3, 6, 8, 180)] },
+      { exercise: "lat-pulldown", sets: s("work", 3, 8, 10, 120) },
       { exercise: "machine-row", sets: s("work", 3, 8, 10, 120) },
       { exercise: "face-pull", sets: s("work", 3, 15, 20, 90) },
       { exercise: "db-curl", sets: s("work", 3, 10, 12, 90) },
@@ -148,7 +153,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     name: "Thursday",
     split: "Rest",
     focus: "Rest Day",
-    note: "Full rest. Do your daily ab circuit.",
+    note: "Full rest.",
     slots: [],
   },
   {
@@ -158,7 +163,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     focus: "Volume Day",
     slots: [
       { exercise: "incline-bench", sets: [...s("top", 1, 4, 6, 240), ...s("backoff", 3, 6, 8, 180)] },
-      { exercise: "weighted-pullup", sets: [...s("top", 1, 3, 5, 240), ...s("backoff", 2, 6, 8, 180)] },
+      { exercise: "lat-pulldown", sets: [...s("top", 1, 6, 8, 180), ...s("backoff", 2, 8, 10, 120)] },
       { exercise: "flat-db-bench", sets: s("work", 3, 10, 12, 120) },
       { exercise: "single-arm-cable-row", sets: s("work", 3, 8, 10, 120) },
       { exercise: "overhead-triceps-ext", sets: s("work", 3, 12, 15, 90) },
@@ -182,7 +187,7 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     name: "Sunday",
     split: "Rest",
     focus: "Rest Day",
-    note: "Full rest. Drink your shakes. Do your daily ab circuit.",
+    note: "Full rest. Drink your shakes.",
     slots: [],
   },
 ];

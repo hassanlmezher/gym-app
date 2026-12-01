@@ -20,15 +20,15 @@ type Session = {
   exercises: { exerciseId: number; name: string; isMainLift: boolean; addedWeight: boolean; sets: { setNumber: number; weightKg: number; reps: number; isTopSet: boolean }[] }[];
 };
 
-const SHORT: Record<string, string> = { squat: "Squat", "bench-press": "Bench", deadlift: "Deadlift", "weighted-pullup": "Pull-up" };
-const PATTERN: Record<string, string> = { squat: "squat", "bench-press": "bench", deadlift: "deadlift", "weighted-pullup": "pullup" };
+const SHORT: Record<string, string> = { squat: "Squat", "bench-press": "Bench", deadlift: "Deadlift", "pendlay-row": "Pendlay Row" };
+const PATTERN: Record<string, string> = { squat: "squat", "bench-press": "bench", deadlift: "deadlift", "pendlay-row": "pendlay-row" };
 
 export function HistoryScreen({ prs, sessions }: { prs: LiftPR[]; sessions: Session[] }) {
   const [sel, setSel] = useState(prs.find((p) => p.series.length)?.slug ?? prs[0]?.slug);
   const [open, setOpen] = useState<string | null>(sessions[0] ? sessions[0].date + sessions[0].split : null);
   const root = useRef<HTMLDivElement>(null);
   const lift = prs.find((p) => p.slug === sel);
-  const total = prs.filter((p) => p.slug !== "weighted-pullup").reduce((s, p) => s + (p.best?.e1rm ?? 0), 0);
+  const total = prs.filter((p) => p.slug !== "pendlay-row").reduce((s, p) => s + (p.best?.e1rm ?? 0), 0);
 
   useGSAP(
     () => {
