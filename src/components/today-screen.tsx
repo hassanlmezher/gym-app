@@ -278,7 +278,7 @@ export function TodayScreen({
               const l = logs[k(viewDate, s.exercise.id)] ?? {};
               const n = Object.keys(l).filter((x) => Number(x) <= s.sets.length).length;
               const complete = n >= s.sets.length;
-              const top = l[1]?.weightKg ?? s.suggestion.weights[0];
+              const top = l[1]?.weightKg ?? s.previous?.sets.find((p) => p.setNumber === 1)?.weightKg ?? s.suggestion.weights[0];
               const unit = s.exercise.addedWeight ? "+kg" : "kg";
               return (
                 <li key={`${s.exercise.id}-${i}`} className="stagger-in">
@@ -318,7 +318,7 @@ export function TodayScreen({
                             {s.suggestion.reason === "progress" && !l[1] ? (
                               <span className="flex items-center text-red-ink">
                                 <IconArrowUp size={11} />
-                                {s.suggestion.delta} {unit}
+                                Try +{s.suggestion.delta}
                               </span>
                             ) : (
                               <span className="text-chalk-3">{unit}</span>

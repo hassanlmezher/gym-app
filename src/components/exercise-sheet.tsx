@@ -104,15 +104,17 @@ export function ExerciseSheet({
 
   const FIRST: Record<string, number> = { "lateral-raise": 5, "face-pull": 15, curl: 10, "hammer-curl": 12.5, "overhead-ext": 15 };
   const firstTime = FIRST[ex.pattern] ?? (barbell ? 20 : ex.addedWeight ? 0 : ex.perHand ? 12.5 : 20);
-  const startWeight = (i: number) => logged[i + 1]?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
-  const startReps = (i: number) => logged[i + 1]?.reps ?? sets[i].repMax;
+  // Pre-fill with what was done last time; the suggestion only covers sets with no history.
+  const lastTime = (i: number) => slot.previous?.sets.find((p) => p.setNumber === i + 1);
+  const startWeight = (i: number) => logged[i + 1]?.weightKg ?? lastTime(i)?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
+  const startReps = (i: number) => logged[i + 1]?.reps ?? lastTime(i)?.reps ?? sets[i].repMax;
   const [weights, setWeights] = useState(() => sets.map((_, i) => startWeight(i)));
   const [reps, setReps] = useState(() => sets.map((_, i) => startReps(i)));
   const [editing, setEditing] = useState(false);
 
   // When the top set gets logged at a new weight, carry back-off weights along with it.
   const carryBackoff = (w: number) => {
-    if (sets[0]?.kind !== "top") return;
+    if (sets[0]?.kind !== "top" || w === lastTime(0)?.weightKg) return;
     setWeights((ws) => ws.map((x, i) => (i > 0 && !logged[i + 1] && sets[i].kind === "backoff" ? snap(w * RULES.backoffFactor, grid) : x)));
   };
 
@@ -249,8 +251,8 @@ export function ExerciseSheet({
   const unit = ex.addedWeight ? "kg added" : ex.perHand ? "kg / hand" : "kg";
   const reasonText = useMemo(() => {
     if (active !== 0 || !suggestion.last) return null;
-    if (suggestion.reason === "progress") return `Up ${suggestion.delta} kg — you hit ${sets[0].repMax} reps twice running`;
-    if (suggestion.reason === "deload") return "Deload week: −20% and one set fewer";
+    if (suggestion.reason === "progress") return `Try +${suggestion.delta} kg — you hit ${sets[0].repMax} reps twice running`;
+    if (suggestion.reason === "deload") return "Deload week: go about 20% lighter, one set fewer";
     return `Last time: ${fmtKg(suggestion.last.weightKg)} × ${suggestion.last.reps}`;
   }, [active, suggestion, sets]);
 
@@ -338,7 +340,7 @@ export function ExerciseSheet({
               </span>
               {active === 0 && suggestion.reason === "progress" && (
                 <span className="flex items-center gap-1 rounded-full bg-red/15 px-2.5 py-1 text-[12px] font-bold text-red-ink">
-                  <IconArrowUp size={13} /> +{suggestion.delta} kg
+                  <IconArrowUp size={13} /> Try +{suggestion.delta} kg
                 </span>
               )}
             </div>
