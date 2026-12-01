@@ -16,12 +16,15 @@ export function AbCard({
   next,
   onOpen,
   featured = false,
+  locked = false,
 }: {
   abKey: AbKey;
   done: boolean;
   next: AbKey;
   onOpen: () => void;
   featured?: boolean;
+  /** a future day: preview only */
+  locked?: boolean;
 }) {
   const moves = AB_DAYS[abKey];
   return (
@@ -40,7 +43,7 @@ export function AbCard({
         )}
       </div>
       <p className="mt-1 text-[13px] text-chalk-2">
-        {done ? `Next up: Day ${next}. It rotates automatically.` : "Bodyweight circuit · 3 rounds · ~10 min"}
+        {locked ? "Tick it off on the day" : done ? `Next up: Day ${next}. It rotates automatically.` : "Bodyweight circuit · 3 rounds · ~10 min"}
       </p>
       <ul className="mt-3 grid grid-cols-3 gap-2">
         {moves.map((m) => (

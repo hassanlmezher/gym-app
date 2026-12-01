@@ -1,5 +1,5 @@
 /** How a write changes the snapshot. Mirrors what each API route does to the database. */
-import { AB_ORDER, type AbKey } from "./program-data";
+import { toggleAb } from "./ab";
 import type { SetRow, Snapshot } from "./views";
 
 export interface Op {
@@ -27,15 +27,7 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
   }
   if (op.url === "/api/abs") {
     const { date } = op.body as { date: string };
-    const ab = s.ab;
-    if (post) {
-      if (ab.lastCompletedDate === date) return s;
-      const key = (AB_ORDER.includes(ab.pointer as AbKey) ? ab.pointer : "A") as AbKey;
-      const next = AB_ORDER[(AB_ORDER.indexOf(key) + 1) % AB_ORDER.length];
-      return { ...s, ab: { pointer: next, lastCompletedDate: date, lastCompletedKey: key } };
-    }
-    if (ab.lastCompletedDate !== date || !ab.lastCompletedKey) return s;
-    return { ...s, ab: { pointer: ab.lastCompletedKey, lastCompletedDate: null, lastCompletedKey: null } };
+    return { ...s, ab: toggleAb(s.ab, date, post) };
   }
   if (op.url === "/api/settings" && s.settings) return { ...s, settings: { ...s.settings, ...(op.body as object) } };
   return s;

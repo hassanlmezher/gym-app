@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { bad, requireSession } from "@/lib/api";
 import { isISODate } from "@/lib/dates";
-import { AB_ORDER, type AbKey } from "@/lib/program-data";
+import { toggleAb } from "@/lib/ab";
 
 const { abCycleState } = schema;
 
@@ -14,31 +14,22 @@ async function current() {
   return made;
 }
 
-/** Mark today's circuit done → pointer advances A → B → C → A. Idempotent per date. */
-export async function POST(req: Request) {
+async function write(req: Request, done: boolean) {
   const denied = await requireSession();
   if (denied) return denied;
   const b = await req.json().catch(() => ({}));
   if (!isISODate(b.date)) return bad("Bad date.");
   const row = await current();
-  if (row.lastCompletedDate === b.date) return NextResponse.json({ ok: true, pointer: row.pointer, done: row.lastCompletedKey });
-  const key = (AB_ORDER.includes(row.pointer as AbKey) ? row.pointer : "A") as AbKey;
-  const next = AB_ORDER[(AB_ORDER.indexOf(key) + 1) % AB_ORDER.length];
-  await db.update(abCycleState).set({ pointer: next, lastCompletedDate: b.date, lastCompletedKey: key }).where(eq(abCycleState.id, 1));
-  return NextResponse.json({ ok: true, pointer: next, done: key });
+  const next = toggleAb(row, b.date, done);
+  if (next !== row) {
+    const { pointer, history, lastCompletedDate, lastCompletedKey } = next;
+    await db.update(abCycleState).set({ pointer, history, lastCompletedDate, lastCompletedKey }).where(eq(abCycleState.id, 1));
+  }
+  return NextResponse.json({ ok: true, pointer: next.pointer });
 }
 
-/** Undo today's completion → pointer steps back. */
-export async function DELETE(req: Request) {
-  const denied = await requireSession();
-  if (denied) return denied;
-  const b = await req.json().catch(() => ({}));
-  if (!isISODate(b.date)) return bad("Bad date.");
-  const row = await current();
-  if (row.lastCompletedDate !== b.date || !row.lastCompletedKey) return NextResponse.json({ ok: true, pointer: row.pointer });
-  await db
-    .update(abCycleState)
-    .set({ pointer: row.lastCompletedKey, lastCompletedDate: null, lastCompletedKey: null })
-    .where(eq(abCycleState.id, 1));
-  return NextResponse.json({ ok: true, pointer: row.lastCompletedKey });
-}
+/** Mark a day's circuit done → pointer advances A → B → C → A. Idempotent per date. */
+export const POST = (req: Request) => write(req, true);
+
+/** Undo a day's completion. */
+export const DELETE = (req: Request) => write(req, false);

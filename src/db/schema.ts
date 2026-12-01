@@ -85,6 +85,8 @@ export const abCycleState = pgTable("ab_cycle_state", {
   pointer: text("pointer").notNull().default("A"), // next circuit to do: A | B | C
   lastCompletedDate: date("last_completed_date"),
   lastCompletedKey: text("last_completed_key"),
+  /** every day the abs were done: date → circuit */
+  history: jsonb("history").$type<Record<string, string>>().notNull().default({}),
 });
 
 /** single-row app settings: program start (drives deload weeks) + meet date */

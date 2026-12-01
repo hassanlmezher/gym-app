@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import type { DayView, AbState, SlotView } from "@/lib/views";
-import { repRange, type AbKey } from "@/lib/program-data";
+import type { DayView, AbState, SlotView, getStreak } from "@/lib/views";
+import { repRange } from "@/lib/program-data";
 import { DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
@@ -12,6 +12,7 @@ import { AbCard, AbSheet } from "./abs";
 import { LiftDemo } from "./lift-demo";
 import { IconArrowUp, IconCheck } from "./icons";
 import { useToast } from "./toast";
+import { LogoMark } from "./logo";
 
 gsap.registerPlugin(useGSAP);
 
@@ -30,11 +31,13 @@ export function TodayScreen({
   today,
   views,
   abs,
+  streak,
   meetDate,
 }: {
   today: string;
   views: DayView[];
-  abs: AbState;
+  abs: Record<string, AbState>;
+  streak: ReturnType<typeof getStreak>;
   meetDate: string | null;
 }) {
   const toast = useToast();
@@ -52,12 +55,10 @@ export function TodayScreen({
 
   // Local optimistic copies, re-seeded whenever the on-device data changes.
   const [logs, setLogs] = useState<LogState>(() => seedLogs(views));
-  const [ab, setAb] = useState<{ key: AbKey; done: boolean; next: AbKey }>({ key: abs.key, done: abs.done, next: abs.next });
-  const [prevProps, setPrevProps] = useState({ views, abs });
-  if (prevProps.views !== views || prevProps.abs !== abs) {
-    setPrevProps({ views, abs });
+  const [prevViews, setPrevViews] = useState(views);
+  if (prevViews !== views) {
+    setPrevViews(views);
     setLogs(seedLogs(views));
-    setAb({ key: abs.key, done: abs.done, next: abs.next });
   }
 
   const [openSlot, setOpenSlot] = useState<number | null>(null);
@@ -149,23 +150,14 @@ export function TodayScreen({
     }
   };
 
-  const abDone = async () => {
-    const before = ab;
-    setAb({ key: ab.key, done: true, next: ab.next });
+  const ab = abs[viewDate];
+  // the circuit can't be ticked off before its day
+  const future = viewDate > today;
+  const writeAb = async (method: "POST" | "DELETE") => {
     try {
-      await mutate("/api/abs", "POST", { date: today });
+      await mutate("/api/abs", method, { date: viewDate });
     } catch {
-      setAb(before);
       toast({ text: "Couldn't save the circuit.", tone: "error" });
-    }
-  };
-  const abUndo = async () => {
-    const before = ab;
-    setAb({ key: ab.key, done: false, next: ab.next });
-    try {
-      await mutate("/api/abs", "DELETE", { date: today });
-    } catch {
-      setAb(before);
     }
   };
 
@@ -176,7 +168,9 @@ export function TodayScreen({
     <div ref={root} className="px-5" style={{ paddingTop: "calc(var(--safe-top) + 14px)" }}>
       {/* top line */}
       <div className="flex items-center justify-between text-[12px] font-bold tracking-[0.14em] text-chalk-2 uppercase">
-        <span>
+        <span className="flex items-center gap-2">
+          <LogoMark size={22} className="-my-1" />
+          
           {isToday ? "Today" : DAY_NAMES[dowOf(selected)]} · {shortDate(selected)}
         </span>
         <span className="tnum">
@@ -195,6 +189,21 @@ export function TodayScreen({
           {isRest ? (view.programDay.note ?? "Recover. Eat. Sleep.") : view.programDay.focus}
         </p>
       </header>
+
+      <section aria-label="Streak" className="mt-4 rounded-3xl bg-surface px-4 py-3">
+        <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.14em] text-chalk-3 uppercase">
+          <span>Streak · since {shortDate(streak.since)} {streak.since.slice(0, 4)}</span>
+          <span className={streak.todayDone ? "text-red-ink" : ""}>{streak.todayDone ? "Today counted" : "Finish today +1"}</span>
+        </div>
+        <div className="mt-1.5 flex items-baseline gap-4">
+          {([[streak.years, "year"], [streak.months, "month"], [streak.days, "day"]] as const).map(([n, unit]) => (
+            <span key={unit} className="flex items-baseline gap-1">
+              <span className="font-display text-[34px] leading-none font-extrabold tnum">{n}</span>
+              <span className="text-[12px] font-semibold text-chalk-2">{n === 1 ? unit : `${unit}s`}</span>
+            </span>
+          ))}
+        </div>
+      </section>
 
       {/* week strip */}
       <nav aria-label="This week" className="mt-5 grid grid-cols-7 gap-1.5">
@@ -238,13 +247,9 @@ export function TodayScreen({
 
       {isRest ? (
         <div className="mt-6 space-y-4">
-          {isToday ? (
-            <div className="stagger-in">
-              <AbCard abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => setAbOpen(true)} featured />
-            </div>
-          ) : (
-            <p className="stagger-in rounded-3xl bg-surface p-4 text-[14px] text-chalk-2">The ab circuit shows up here on the day. It rotates A → B → C on its own.</p>
-          )}
+          <div className="stagger-in">
+            <AbCard locked={future} abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => !future && setAbOpen(true)} featured />
+          </div>
           {tomorrow && tomorrow.programDay.split !== "Rest" && (
             <button onClick={() => { setSelected(tomorrow.date); }} className="stagger-in press block w-full rounded-3xl bg-surface p-4 text-left">
               <div className="text-[12px] font-bold tracking-[0.14em] text-chalk-3 uppercase">Next day · {DAY_NAMES[tomorrow.programDay.dayOfWeek]}</div>
@@ -330,11 +335,9 @@ export function TodayScreen({
             })}
           </ol>
 
-          {isToday && (
-            <div className="stagger-in mt-5">
-              <AbCard abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => setAbOpen(true)} />
-            </div>
-          )}
+          <div className="stagger-in mt-5">
+            <AbCard locked={future} abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => !future && setAbOpen(true)} />
+          </div>
         </>
       )}
 
@@ -350,7 +353,7 @@ export function TodayScreen({
           onNext={nextSlotIndex >= 0 ? () => setOpenSlot(nextSlotIndex) : undefined}
         />
       )}
-      {abOpen && <AbSheet abKey={ab.key} done={ab.done} next={ab.next} onDone={abDone} onUndo={abUndo} onClose={() => setAbOpen(false)} />}
+      {abOpen && <AbSheet abKey={ab.key} done={ab.done} next={ab.next} onDone={() => void writeAb("POST")} onUndo={() => void writeAb("DELETE")} onClose={() => setAbOpen(false)} />}
     </div>
   );
 }

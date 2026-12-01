@@ -3,7 +3,8 @@
  * no database, so the app behaves the same with or without a connection.
  */
 import type { Exercise, ProgramDay } from "@/db/schema";
-import { AB_ORDER, RULES, type AbKey, type ExerciseSlot } from "./program-data";
+import { asAbKey, rotateAb, type AbRow } from "./ab";
+import { RULES, type AbKey, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
 
@@ -21,7 +22,7 @@ export interface Snapshot {
   programDays: ProgramDay[];
   setLogs: SetRow[];
   bodyweight: { date: string; weightKg: number }[];
-  ab: { pointer: string; lastCompletedDate: string | null; lastCompletedKey: string | null };
+  ab: AbRow;
   settings: { programStart: string; meetDate: string | null } | null;
 }
 
@@ -84,8 +85,11 @@ function buildDayView(snapDays: ProgramDay[], date: string, day: ProgramDay, byS
     const past = mine.filter((h) => h.date < date);
     const today = mine.filter((h) => h.date === date);
     const lastDate = past.reduce((max, h) => (h.date > max ? h.date : max), "");
+    // Per set: the newest numbers for that set, so a cut-short session doesn't hide the older ones.
+    const lastPerSet = new Map<number, HistRow>();
+    for (const h of past) if (!lastPerSet.has(h.setNumber)) lastPerSet.set(h.setNumber, h); // `past` is newest first
     const previous = lastDate
-      ? { date: lastDate, sets: past.filter((h) => h.date === lastDate).map((h) => ({ setNumber: h.setNumber, weightKg: h.weightKg, reps: h.reps })) }
+      ? { date: lastDate, sets: [...lastPerSet.values()].map((h) => ({ setNumber: h.setNumber, weightKg: h.weightKg, reps: h.reps })) }
       : null;
     const droppedSets = deload && slot.sets.length > 1 ? 1 : 0;
     const sets = droppedSets ? slot.sets.slice(0, slot.sets.length - droppedSets) : slot.sets;
@@ -137,23 +141,55 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
 /* ───────── ab rotation ───────── */
 
 export interface AbState {
-  /** the circuit to show today */
+  /** the circuit for this day */
   key: AbKey;
-  /** already done today */
   done: boolean;
-  /** what comes next after today's */
+  /** what comes after it */
   next: AbKey;
-  lastCompletedDate: string | null;
 }
 
-export function getAbState(snap: Snapshot, today: string): AbState {
-  const row = snap.ab;
-  const pointer = (AB_ORDER.includes(row.pointer as AbKey) ? row.pointer : "A") as AbKey;
-  if (row.lastCompletedDate === today && row.lastCompletedKey) {
-    return { key: row.lastCompletedKey as AbKey, done: true, next: pointer, lastCompletedDate: row.lastCompletedDate };
-  }
-  const next = AB_ORDER[(AB_ORDER.indexOf(pointer) + 1) % AB_ORDER.length];
-  return { key: pointer, done: false, next, lastCompletedDate: row.lastCompletedDate };
+/** The circuit for any day: what was done then, or where the rotation will be if every day is trained. */
+export function getAbState(snap: Snapshot, date: string, today: string): AbState {
+  const history = snap.ab.history ?? {};
+  let key = history[date] ? asAbKey(history[date]) : asAbKey(snap.ab.pointer);
+  if (!history[date] && date > today) key = rotateAb(key, daysBetween(today, date) - (history[today] ? 1 : 0));
+  return { key, done: !!history[date], next: rotateAb(key, 1) };
+}
+
+/* ───────── streak ───────── */
+
+const FIRST_GYM_DAY = "2026-07-11";
+/** Every day from the first one up to here counts: it predates the app's tracking. */
+const COUNTED_THROUGH = "2026-11-30";
+
+/** A day is complete when every prescribed set is logged and the abs are done (rest days: abs only). */
+function dayComplete(snap: Snapshot, date: string) {
+  const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
+  if (!day || !snap.ab.history?.[date]) return false;
+  const { deload } = programWeek(snap.settings?.programStart, date);
+  return day.slots.every((slot) => {
+    const id = snap.exercises.find((e) => e.slug === slot.exercise)?.id;
+    const needed = slot.sets.length - (deload && slot.sets.length > 1 ? 1 : 0);
+    const done = snap.setLogs.filter((r) => r.date === date && r.programDayId === day.id && r.exerciseId === id && r.setNumber <= needed);
+    return done.length >= needed;
+  });
+}
+
+/** Calendar length of `count` days starting on `start`. */
+function calendarSpan(start: string, count: number) {
+  const end = addDays(start, count);
+  const [y1, m1, d1] = start.split("-").map(Number);
+  const [y2, m2, d2] = end.split("-").map(Number);
+  let months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  const anchor = (n: number) => new Date(Date.UTC(y1, m1 - 1 + n, d1)).toISOString().slice(0, 10);
+  if (months < 0) months = 0;
+  return { years: Math.floor(months / 12), months: months % 12, days: daysBetween(anchor(months), end) };
+}
+
+export function getStreak(snap: Snapshot, today: string) {
+  let count = daysBetween(FIRST_GYM_DAY, COUNTED_THROUGH) + 1;
+  for (let d = addDays(COUNTED_THROUGH, 1); d <= today; d = addDays(d, 1)) if (dayComplete(snap, d)) count++;
+  return { count, since: FIRST_GYM_DAY, todayDone: dayComplete(snap, today), ...calendarSpan(FIRST_GYM_DAY, count) };
 }
 
 /* ───────── bodyweight ───────── */
