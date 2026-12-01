@@ -192,48 +192,8 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
   },
 ];
 
-/* ───────────────────────── Ab circuit ───────────────────────── */
-
+/* Ab rotation keys: the ab circuit was dropped from the program, but the stored rotation history keeps its shape. */
 export type AbKey = "A" | "B" | "C";
-export type AbPattern =
-  | "crunch"
-  | "bicycle"
-  | "reverse-crunch"
-  | "situp"
-  | "heel-touch"
-  | "flutter-kick"
-  | "mountain-climber"
-  | "russian-twist"
-  | "leg-raise";
-
-export interface AbMove {
-  zone: "Upper abs" | "Side / obliques" | "Lower abs";
-  name: string;
-  cue?: string;
-  prescription: string; // "3 × AMRAP"
-  pattern: AbPattern;
-  /** seconds per set, for moves done on the clock */
-  seconds?: number;
-}
-
-export const AB_DAYS: Record<AbKey, AbMove[]> = {
-  A: [
-    { zone: "Upper abs", name: "Crunches", cue: "Hands lightly behind head, chin off chest", prescription: "3 × AMRAP", pattern: "crunch" },
-    { zone: "Side / obliques", name: "Bicycle Crunches", prescription: "3 × AMRAP each side", pattern: "bicycle" },
-    { zone: "Lower abs", name: "Reverse Crunches", cue: "Knees to chest, lift hips off floor", prescription: "3 × AMRAP", pattern: "reverse-crunch" },
-  ],
-  B: [
-    { zone: "Upper abs", name: "Full Sit-Ups", prescription: "3 × AMRAP", pattern: "situp" },
-    { zone: "Side / obliques", name: "Heel Touches", cue: "Shoulders up, reach side to side for each heel", prescription: "3 × 30–45 sec", pattern: "heel-touch", seconds: 45 },
-    { zone: "Lower abs", name: "Flutter Kicks", prescription: "3 × 30–45 sec", pattern: "flutter-kick", seconds: 45 },
-  ],
-  C: [
-    { zone: "Upper abs", name: "Slow Mountain Climbers", cue: "Controlled, not sprinted", prescription: "3 × AMRAP", pattern: "mountain-climber" },
-    { zone: "Side / obliques", name: "Russian Twists", cue: "Feet lifted off floor, no weight", prescription: "3 × AMRAP", pattern: "russian-twist" },
-    { zone: "Lower abs", name: "Lying Leg Raises", cue: "Flat on back, legs straight", prescription: "3 × AMRAP", pattern: "leg-raise" },
-  ],
-};
-
 export const AB_ORDER: AbKey[] = ["A", "B", "C"];
 
 /* ───────────────────────── Rules ───────────────────────── */

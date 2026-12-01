@@ -3,12 +3,11 @@
 import { useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import type { DayView, AbState, SlotView, getStreak } from "@/lib/views";
+import type { DayView, SlotView, getStreak } from "@/lib/views";
 import { repRange } from "@/lib/program-data";
 import { DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
-import { AbCard, AbSheet } from "./abs";
 import { LiftDemo } from "./lift-demo";
 import { IconArrowUp, IconCheck } from "./icons";
 import { useToast } from "./toast";
@@ -30,13 +29,11 @@ const SPLIT_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
 export function TodayScreen({
   today,
   views,
-  abs,
   streak,
   meetDate,
 }: {
   today: string;
   views: DayView[];
-  abs: Record<string, AbState>;
   streak: ReturnType<typeof getStreak>;
   meetDate: string | null;
 }) {
@@ -62,7 +59,6 @@ export function TodayScreen({
   }
 
   const [openSlot, setOpenSlot] = useState<number | null>(null);
-  const [abOpen, setAbOpen] = useState(false);
 
   const isToday = selected === today;
   const isRest = view.programDay.split === "Rest";
@@ -147,17 +143,6 @@ export function TodayScreen({
     } catch {
       setLogs((s) => ({ ...s, [key]: { ...s[key], [setNumber]: prev } }));
       toast({ text: "Couldn't remove that set.", tone: "error" });
-    }
-  };
-
-  const ab = abs[viewDate];
-  // the circuit can't be ticked off before its day
-  const future = viewDate > today;
-  const writeAb = async (method: "POST" | "DELETE", sets?: Record<string, number>) => {
-    try {
-      await mutate("/api/abs", method, { date: viewDate, sets });
-    } catch {
-      toast({ text: "Couldn't save the circuit.", tone: "error" });
     }
   };
 
@@ -247,9 +232,6 @@ export function TodayScreen({
 
       {isRest ? (
         <div className="mt-6 space-y-4">
-          <div className="stagger-in">
-            <AbCard locked={future} abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => !future && setAbOpen(true)} featured />
-          </div>
           {tomorrow && tomorrow.programDay.split !== "Rest" && (
             <button onClick={() => { setSelected(tomorrow.date); }} className="stagger-in press block w-full rounded-3xl bg-surface p-4 text-left">
               <div className="text-[12px] font-bold tracking-[0.14em] text-chalk-3 uppercase">Next day · {DAY_NAMES[tomorrow.programDay.dayOfWeek]}</div>
@@ -335,9 +317,6 @@ export function TodayScreen({
             })}
           </ol>
 
-          <div className="stagger-in mt-5">
-            <AbCard locked={future} abKey={ab.key} done={ab.done} next={ab.next} onOpen={() => !future && setAbOpen(true)} />
-          </div>
         </>
       )}
 
@@ -353,7 +332,6 @@ export function TodayScreen({
           onNext={nextSlotIndex >= 0 ? () => setOpenSlot(nextSlotIndex) : undefined}
         />
       )}
-      {abOpen && <AbSheet date={viewDate} abKey={ab.key} done={ab.done} next={ab.next} saved={ab.sets} last={ab.last} onDone={(sets) => void writeAb("POST", sets)} onUndo={() => void writeAb("DELETE")} onClose={() => setAbOpen(false)} />}
     </div>
   );
 }

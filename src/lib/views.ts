@@ -3,8 +3,8 @@
  * no database, so the app behaves the same with or without a connection.
  */
 import type { Exercise, ProgramDay } from "@/db/schema";
-import { asAbKey, rotateAb, type AbRow, type AbSets } from "./ab";
-import { RULES, type AbKey, type ExerciseSlot } from "./program-data";
+import type { AbRow } from "./ab";
+import { RULES, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
 
@@ -138,33 +138,6 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   });
 }
 
-/* ───────── ab rotation ───────── */
-
-export interface AbState {
-  /** the circuit for this day */
-  key: AbKey;
-  done: boolean;
-  /** what comes after it */
-  next: AbKey;
-  /** sets saved for this day */
-  sets: AbSets;
-  /** the previous time this circuit was done with sets recorded */
-  last: { date: string; sets: AbSets } | null;
-}
-
-/** The circuit for any day: what was done then, or where the rotation will be if every day is trained. */
-export function getAbState(snap: Snapshot, date: string, today: string): AbState {
-  const history = snap.ab.history ?? {};
-  let key = history[date] ? asAbKey(history[date]) : asAbKey(snap.ab.pointer);
-  if (!history[date] && date > today) key = rotateAb(key, daysBetween(today, date) - (history[today] ? 1 : 0));
-  const counts = snap.ab.setCounts ?? {};
-  const prev = Object.keys(counts)
-    .filter((d) => d < date && history[d] === key && Object.keys(counts[d]).length)
-    .sort()
-    .pop();
-  return { key, done: !!history[date], next: rotateAb(key, 1), sets: counts[date] ?? {}, last: prev ? { date: prev, sets: counts[prev] } : null };
-}
-
 /* ───────── streak ───────── */
 
 const FIRST_GYM_DAY = "2026-07-11";
@@ -172,10 +145,10 @@ const FIRST_GYM_DAY = "2026-07-11";
 const COUNTED_THROUGH = "2026-11-30";
 const COUNTED_DAYS = 114;
 
-/** A day is complete when every prescribed set is logged and the abs are done (rest days: abs only). */
+/** A training day counts when every prescribed set is logged; a rest day counts by being rested. */
 function dayComplete(snap: Snapshot, date: string) {
   const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
-  if (!day || !snap.ab.history?.[date]) return false;
+  if (!day) return false;
   const { deload } = programWeek(snap.settings?.programStart, date);
   return day.slots.every((slot) => {
     const id = snap.exercises.find((e) => e.slug === slot.exercise)?.id;

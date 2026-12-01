@@ -1,4 +1,4 @@
-import type { Pattern, AbPattern } from "@/lib/program-data";
+import type { Pattern } from "@/lib/program-data";
 import { ANKLE_Y, GROUND, type Joints, type Pose, type Vec, frame, dir } from "./rig";
 
 /**
@@ -25,7 +25,7 @@ export interface Motion {
   behind?: (j: Joints) => Shape[];
   front?: (j: Joints) => Shape[];
   /** custom renderer (front-view moves) */
-  custom?: "lateral-raise" | "russian-twist";
+  custom?: "lateral-raise";
   noGround?: boolean;
   /** crop for this move (defaults to 0 0 240 150) */
   viewBox?: string;
@@ -393,96 +393,5 @@ export const LIFTS: Record<Pattern, Motion> = {
     holdB: 0.15,
     behind: () => [{ k: "line", a: [36, 104], b: [84, 104], w: 7, tone: "pad" }, ...legs(44, 76, 107)],
     front: (j) => dbs(j, true),
-  },
-};
-
-/* ───────── ab circuit ───────── */
-const FLOOR_HIP: Vec = [132, 133];
-const ABV = "36 50 196 100";
-
-export const ABS: Record<AbPattern, Motion> = {
-  // Crunch: lower back stays down, shoulder blades curl off the floor, chin off the chest.
-  crunch: {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -92, head: 4, armN: { f: [13, -3], p: [1, 0.2], k: 0.45 }, legN: { t: [166, A], p: [0, -1] }, legF: { t: [162, A], p: [0, -1] } },
-    b: { hip: FLOOR_HIP, torso: -120, head: 14, armN: { f: [13, -3], p: [1, 0.2], k: 0.45 }, legN: { t: [166, A], p: [0, -1] }, legF: { t: [162, A], p: [0, -1] } },
-    go: 0.8,
-    back: 1.2,
-    holdB: 0.35,
-  },
-  // Bicycle: shoulders up, one knee pulls in while the other leg extends, then switch.
-  bicycle: {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -116, head: 12, armN: { f: [13, -3], p: [1, 0.2], k: 0.45 }, legN: { t: [130, 104], p: [0.6, -1] }, legF: { t: [192, 122], p: [0, -1] } },
-    b: { hip: FLOOR_HIP, torso: -116, head: 12, armN: { f: [13, -3], p: [1, 0.2], k: 0.45 }, legN: { t: [192, 122], p: [0, -1] }, legF: { t: [130, 104], p: [0.6, -1] } },
-    go: 0.7,
-    back: 0.7,
-    holdA: 0.12,
-    holdB: 0.12,
-  },
-  // Reverse crunch: knees start over the hips, curl the hips off the floor toward the chest.
-  "reverse-crunch": {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -92, armN: { a: [91, 91] }, legN: { t: [162, 102], p: [-0.2, -1] }, footN: 80 },
-    b: { hip: [128, 122], torso: -78, armN: { a: [91, 91] }, legN: { t: [132, 86], p: [-0.6, -1] }, footN: 60 },
-    go: 0.9,
-    back: 1.3,
-    holdB: 0.3,
-  },
-  // Full sit-up: arms crossed on the chest, roll all the way up to sitting tall, lower slowly.
-  situp: {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -92, armN: { f: [-9, 9], p: [0, -1], k: 0.7 }, legN: { t: [166, A], p: [0, -1] }, legF: { t: [162, A], p: [0, -1] } },
-    b: { hip: FLOOR_HIP, torso: -188, head: 8, armN: { f: [-9, 9], p: [1, 0], k: 0.7 }, legN: { t: [166, A], p: [0, -1] }, legF: { t: [162, A], p: [0, -1] } },
-    go: 1.1,
-    back: 1.5,
-    holdB: 0.25,
-  },
-  // Heel touches: knees bent, shoulders just off the floor, reach along the side toward the heel.
-  "heel-touch": {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -104, head: 12, armN: { a: [118, 100] }, legN: { t: [160, A], p: [0, -1] }, legF: { t: [156, A], p: [0, -1] } },
-    b: { hip: FLOOR_HIP, torso: -116, head: 16, armN: { a: [94, 92] }, legN: { t: [160, A], p: [0, -1] }, legF: { t: [156, A], p: [0, -1] } },
-    go: 0.7,
-    back: 0.7,
-    holdB: 0.2,
-  },
-  // Flutter kicks: lower back pressed down, straight legs kick small and fast just off the floor.
-  "flutter-kick": {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -96, head: 10, armN: { a: [91, 91] }, legN: { a: [103, 103] }, legF: { a: [113, 113] }, footN: 170, footF: 175 },
-    b: { hip: FLOOR_HIP, torso: -96, head: 10, armN: { a: [91, 91] }, legN: { a: [113, 113] }, legF: { a: [103, 103] }, footN: 175, footF: 170 },
-    go: 0.35,
-    back: 0.35,
-  },
-  // Slow mountain climbers: hands under shoulders, body straight, drive one knee to the chest at a time.
-  "mountain-climber": {
-    viewBox: "20 60 210 90",
-    a: { hip: [100, 106], torso: 108, head: -14, armN: { t: [137, A], p: [-1, 0] }, legN: { t: [41, 126], p: [0, 1] }, legF: { t: [45, 126], p: [0, 1] }, footN: 32, footF: 32 },
-    b: { hip: [101, 105], torso: 109, head: -14, armN: { t: [137, A], p: [-1, 0] }, legN: { t: [106, 124], p: [1, 0.3] }, legF: { t: [45, 126], p: [0, 1] }, footN: 70, footF: 32 },
-    go: 0.9,
-    back: 0.9,
-    holdB: 0.25,
-  },
-  // Russian twist (front view): lean back, feet up, rotate the shoulders and touch the floor each side.
-  "russian-twist": {
-    custom: "russian-twist",
-    viewBox: "40 30 160 120",
-    a: { hip: [120, 130], torso: 180, armN: { a: [0, 0] }, legN: { t: [0, 0] } },
-    b: { hip: [120, 130], torso: 180, armN: { a: [1, 1] }, legN: { t: [0, 0] } },
-    go: 0.8,
-    back: 0.8,
-    holdA: 0.2,
-    holdB: 0.2,
-  },
-  // Lying leg raises: legs straight, lift to vertical, lower until the heels hover over the floor.
-  "leg-raise": {
-    viewBox: ABV,
-    a: { hip: FLOOR_HIP, torso: -92, armN: { a: [91, 91] }, legN: { a: [96, 96] }, footN: 172 },
-    b: { hip: FLOOR_HIP, torso: -92, armN: { a: [91, 91] }, legN: { a: [178, 178] }, footN: 262 },
-    go: 1.2,
-    back: 1.7,
-    holdA: 0.15,
-    holdB: 0.25,
   },
 };

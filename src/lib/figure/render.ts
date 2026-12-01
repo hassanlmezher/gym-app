@@ -80,43 +80,7 @@ function frontFigure(j: Joints, armAngle: number, foreAngle: number): string {
   return out.join("");
 }
 
-/** front view: seated V, shoulders rotate side to side, hands touch the floor on each side */
-function russianTwist(t: number): string {
-  const s = t * 2 - 1; // −1 left … +1 right
-  const e = Math.sign(s) * Math.pow(Math.abs(s), 0.8);
-  const out: string[] = [`<line x1="8" y1="${GROUND}" x2="232" y2="${GROUND}" class="fx-ground" stroke-width="1.5"/>`];
-  const hipY = 128;
-  // torso leaning back, shoulders rotate (foreshortened line + shift toward the twist)
-  const cx = 120 + e * 7;
-  const shY = 88;
-  const half = 15 * (1 - Math.abs(e) * 0.45);
-  const lift = e * 4;
-  const shL: Vec = [cx - half, shY + lift];
-  const shR: Vec = [cx + half, shY - lift];
-  out.push(`<polygon points="${pl([[114, hipY + 2], [126, hipY + 2], shR, shL])}" class="fx-torso" stroke="var(--chalk)" stroke-width="5" stroke-linejoin="round"/>`);
-  out.push(limb([[cx, shY], [cx + e * 2, shY - 6]], 6, "fx-body"));
-  out.push(`<circle cx="${f(cx + e * 4)}" cy="${shY - 15}" r="8.5" class="fx-head"/>`);
-  // knees come up toward the viewer, in front of the torso; feet hover off the floor
-  for (const [hx0, kx, fx] of [[113, 101, 96], [127, 139, 144]] as const) {
-    const leg: Vec[] = [[hx0, hipY], [kx, 106], [fx, 122]];
-    out.push(limb(leg, 12, "fx-outline"));
-    out.push(limb(leg, 8.5, "fx-far"));
-    out.push(`<line x1="${fx}" y1="122" x2="${fx + (fx < 120 ? -4 : 4)}" y2="129" stroke-width="7" stroke-linecap="round" class="fx-far"/>`);
-  }
-  // clasped hands sweep across, touching the floor beside the hip at each end
-  const hx = 120 + e * 36;
-  const hy = 134 - (1 - Math.abs(e)) * 28;
-  const elbowOut = (a: Vec): Vec => [(a[0] + hx) / 2 + (a[0] < cx ? -4 : 4), (a[1] + hy) / 2 + 3];
-  for (const sh of [shL, shR]) {
-    out.push(limb([sh, elbowOut(sh), [hx, hy]], 10.5, "fx-outline"));
-    out.push(limb([sh, elbowOut(sh), [hx, hy]], 7, "fx-body"));
-  }
-  out.push(`<circle cx="${f(hx)}" cy="${f(hy)}" r="4.2" class="fx-hand"/>`);
-  return out.join("");
-}
-
 export function renderFrame(m: Motion, t: number): string {
-  if (m.custom === "russian-twist") return russianTwist(t);
   const pose = lerpPose(m.a, m.b, t);
   const j = solve(pose);
   if (m.custom === "lateral-raise") {

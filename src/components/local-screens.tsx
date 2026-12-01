@@ -3,7 +3,7 @@
 /** The four tabs, each fed from the on-device data. */
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getServerState, getState, startStore, subscribe, sync } from "@/lib/local-store";
-import { getAbState, getBodyweight, getDayViews, getPRs, getSessions, getStreak, programWeek, type Snapshot } from "@/lib/views";
+import { getBodyweight, getDayViews, getPRs, getSessions, getStreak, programWeek, type Snapshot } from "@/lib/views";
 import { addDays, localISODate, weekStart } from "@/lib/dates";
 import { TodayScreen } from "./today-screen";
 import { BodyScreen } from "./body-screen";
@@ -56,9 +56,8 @@ function Today({ data }: { data: Snapshot }) {
     const monday = weekStart(today);
     return getDayViews(data, Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
   }, [data, today]);
-  const abs = useMemo(() => Object.fromEntries(views.map((v) => [v.date, getAbState(data, v.date, today)])), [data, views, today]);
   const streak = useMemo(() => getStreak(data, today), [data, today]);
-  return <TodayScreen today={today} views={views} abs={abs} streak={streak} meetDate={data.settings?.meetDate ?? null} />;
+  return <TodayScreen today={today} views={views} streak={streak} meetDate={data.settings?.meetDate ?? null} />;
 }
 
 function Body({ data }: { data: Snapshot }) {

@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { LIFTS, ABS, type Motion } from "@/lib/figure/motions";
+import { LIFTS, type Motion } from "@/lib/figure/motions";
 import { renderFrame } from "@/lib/figure/render";
 
 gsap.registerPlugin(useGSAP);
 
 export function motionFor(pattern: string): Motion | null {
-  return (LIFTS as Record<string, Motion>)[pattern] ?? (ABS as Record<string, Motion>)[pattern] ?? null;
+  return (LIFTS as Record<string, Motion>)[pattern] ?? null;
 }
 
 /**

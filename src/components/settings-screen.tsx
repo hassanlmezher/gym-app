@@ -77,7 +77,6 @@ export function SettingsScreen({ programStart, meetDate, today, week, deload }: 
             Hit the top of the rep range 2 sessions running → +{RULES.incrementUpper} kg upper (5 kg on a barbell), +{RULES.incrementLower} kg lower.
           </li>
           <li>Every {RULES.deloadEvery}th week: top sets −20%, one set fewer. The app does it for you.</li>
-          <li>Ab circuit A → B → C rotates by itself when you mark it done.</li>
         </ul>
       </section>
 
