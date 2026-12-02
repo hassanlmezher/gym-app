@@ -7,6 +7,7 @@ import type { AbRow } from "./ab";
 import { RULES, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
+import { deloadMemo, deloadOn, type DeloadRange, type DeloadSettings } from "./deload";
 
 export interface SetRow {
   programDayId: number;
@@ -23,7 +24,7 @@ export interface Snapshot {
   setLogs: SetRow[];
   bodyweight: { date: string; weightKg: number }[];
   ab: AbRow;
-  settings: { programStart: string; meetDate: string | null } | null;
+  settings: { programStart: string; meetDate: string | null; deloads?: DeloadRange[] | null } | null;
 }
 
 export function programWeek(start: string | null | undefined, today: string) {
@@ -74,15 +75,26 @@ const groupOf = (slug: string) => SAME_LIFT.find((g) => g.includes(slug)) ?? [sl
 const repMaxOn = (days: ProgramDay[], group: string[]) => (programDayId: number, i: number) =>
   days.find((d) => d.id === programDayId)?.slots.find((s) => group.includes(s.exercise))?.sets[i]?.repMax;
 
-function buildDayView(snapDays: ProgramDay[], date: string, day: ProgramDay, bySlug: Map<string, Exercise>, hist: HistRow[], programStart: string | null | undefined): DayView {
-  const { week, deload } = programWeek(programStart, date);
+function buildDayView(
+  snapDays: ProgramDay[],
+  date: string,
+  day: ProgramDay,
+  bySlug: Map<string, Exercise>,
+  hist: HistRow[],
+  settings: DeloadSettings | null | undefined,
+  isDeload: (date: string) => boolean,
+): DayView {
+  const { week } = programWeek(settings?.programStart, date);
+  const deload = isDeload(date);
   const slots: SlotView[] = day.slots.map((slot, slotIndex) => {
     const ex = bySlug.get(slot.exercise)!;
     // A lift trained twice a week has one history, so each day picks up where the other left off.
     const group = groupOf(slot.exercise);
     const ids = new Set(group.map((slug) => bySlug.get(slug)?.id));
     const mine = hist.filter((h) => ids.has(h.exerciseId));
-    const past = mine.filter((h) => h.date < date);
+    // Deload sessions don't set the bar: suggestions and pre-fill come from the last normal session,
+    // so after a deload every lift goes straight back to where it was.
+    const past = mine.filter((h) => h.date < date && !isDeload(h.date));
     const today = mine.filter((h) => h.date === date);
     const lastDate = past.reduce((max, h) => (h.date > max ? h.date : max), "");
     // Per set: the newest numbers for that set, so a cut-short session doesn't hide the older ones.
@@ -132,9 +144,10 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   const since = addDays(sorted[0], -120); // ~16 weeks is plenty for the progression rule
   const hist = snap.setLogs.filter((h) => h.date >= since && h.date <= sorted[sorted.length - 1]).sort(byDateThenSet);
   const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
+  const isDeload = deloadMemo(snap.settings);
   return dates.flatMap((date) => {
     const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
-    return day ? [buildDayView(snap.programDays, date, day, bySlug, hist, snap.settings?.programStart)] : [];
+    return day ? [buildDayView(snap.programDays, date, day, bySlug, hist, snap.settings, isDeload)] : [];
   });
 }
 
@@ -149,7 +162,7 @@ const COUNTED_DAYS = 114;
 function dayComplete(snap: Snapshot, date: string) {
   const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
   if (!day) return false;
-  const { deload } = programWeek(snap.settings?.programStart, date);
+  const deload = deloadOn(snap.settings, date);
   return day.slots.every((slot) => {
     const id = snap.exercises.find((e) => e.slug === slot.exercise)?.id;
     const needed = slot.sets.length - (deload && slot.sets.length > 1 ? 1 : 0);

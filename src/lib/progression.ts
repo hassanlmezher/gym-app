@@ -101,7 +101,8 @@ export function suggest(
   }
 
   if (base != null && opts.deload) {
-    base = snap(base * RULES.deloadFactor, grid);
+    // 80% of what was actually lifted last time — never of a progression bump that hasn't been earned yet
+    base = snap((first?.weightKg ?? base) * RULES.deloadFactor, grid);
     reason = "deload";
     delta = undefined;
   }
@@ -110,9 +111,10 @@ export function suggest(
     if (base == null) return null;
     if (hasTop && p.kind === "backoff") return snap(base * RULES.backoffFactor, grid);
     if (!hasTop && i > 0) {
-      // straight sets: keep what was used last time for that set when repeating
+      // straight sets: keep what was used last time for that set when repeating (deload: 80% of it)
       const prev = sessions[0]?.sets.find((s) => s.setNumber === i + 1);
       if (reason === "repeat" && prev) return snap(prev.weightKg, grid);
+      if (reason === "deload" && prev) return snap(prev.weightKg * RULES.deloadFactor, grid);
     }
     return snap(base, grid);
   });

@@ -260,7 +260,11 @@ export function TodayScreen({
               const l = logs[k(viewDate, s.exercise.id)] ?? {};
               const n = Object.keys(l).filter((x) => Number(x) <= s.sets.length).length;
               const complete = n >= s.sets.length;
-              const top = l[1]?.weightKg ?? s.previous?.sets.find((p) => p.setNumber === 1)?.weightKg ?? s.suggestion.weights[0];
+              const top =
+                l[1]?.weightKg ??
+                (s.suggestion.reason === "deload" ? s.suggestion.weights[0] : null) ??
+                s.previous?.sets.find((p) => p.setNumber === 1)?.weightKg ??
+                s.suggestion.weights[0];
               const unit = s.exercise.addedWeight ? "+kg" : "kg";
               return (
                 <li key={`${s.exercise.id}-${i}`} className="stagger-in">

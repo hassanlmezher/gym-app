@@ -9,6 +9,7 @@ import { TodayScreen } from "./today-screen";
 import { BodyScreen } from "./body-screen";
 import { HistoryScreen } from "./history-screen";
 import { SettingsScreen } from "./settings-screen";
+import { deloadOn, manualDeloadOn, nextAutoDeload } from "@/lib/deload";
 
 export function useLocalState() {
   useEffect(startStore, []);
@@ -75,8 +76,20 @@ function History({ data }: { data: Snapshot }) {
 function Settings({ data }: { data: Snapshot }) {
   const today = useToday();
   const start = data.settings?.programStart ?? today;
-  const { week, deload } = programWeek(start, today);
-  return <SettingsScreen programStart={start} meetDate={data.settings?.meetDate ?? null} today={today} week={week} deload={deload} />;
+  const { week } = programWeek(start, today);
+  const s = { programStart: start, deloads: data.settings?.deloads ?? [] };
+  return (
+    <SettingsScreen
+      programStart={start}
+      meetDate={data.settings?.meetDate ?? null}
+      today={today}
+      week={week}
+      deload={deloadOn(s, today)}
+      manualDeload={manualDeloadOn(s, today)}
+      deloads={s.deloads}
+      nextDeload={nextAutoDeload(s, today)}
+    />
+  );
 }
 
 export const LocalToday = () => <WithData>{(d) => <Today data={d} />}</WithData>;

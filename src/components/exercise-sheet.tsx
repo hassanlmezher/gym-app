@@ -105,8 +105,11 @@ export function ExerciseSheet({
   const FIRST: Record<string, number> = { "lateral-raise": 5, "face-pull": 15, curl: 10, "hammer-curl": 12.5, "overhead-ext": 15 };
   const firstTime = FIRST[ex.pattern] ?? (barbell ? 20 : ex.addedWeight ? 0 : ex.perHand ? 12.5 : 20);
   // Pre-fill with what was done last time; the suggestion only covers sets with no history.
+  // In a deload week the deloaded weight comes first (last normal session × 0.8).
   const lastTime = (i: number) => slot.previous?.sets.find((p) => p.setNumber === i + 1);
-  const startWeight = (i: number) => logged[i + 1]?.weightKg ?? lastTime(i)?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
+  const deloadWeight = (i: number) => (suggestion.reason === "deload" ? suggestion.weights[i] : null);
+  const startWeight = (i: number) =>
+    logged[i + 1]?.weightKg ?? deloadWeight(i) ?? lastTime(i)?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
   const startReps = (i: number) => logged[i + 1]?.reps ?? lastTime(i)?.reps ?? sets[i].repMax;
   const [weights, setWeights] = useState(() => sets.map((_, i) => startWeight(i)));
   const [reps, setReps] = useState(() => sets.map((_, i) => startReps(i)));

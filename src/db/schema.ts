@@ -97,6 +97,8 @@ export const appSettings = pgTable("app_settings", {
   programStart: date("program_start").notNull(),
   meetDate: date("meet_date"),
   timezone: text("timezone").notNull().default("Asia/Beirut"),
+  /** deloads taken by hand: [{ from, to }] (YYYY-MM-DD, inclusive) */
+  deloads: jsonb("deloads").$type<{ from: string; to: string }[]>().notNull().default([]),
 });
 
 export type Exercise = typeof exercises.$inferSelect;

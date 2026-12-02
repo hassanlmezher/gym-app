@@ -1,0 +1,1 @@
+ALTER TABLE "app_settings" ADD COLUMN "deloads" jsonb DEFAULT '[]'::jsonb NOT NULL;
