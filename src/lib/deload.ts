@@ -1,6 +1,6 @@
 /**
  * Deload calendar. Two sources:
- *  - automatic: every 6th week, counted from the program start — or, once a deload has been
+ *  - automatic: every 8th week, counted from the program start — or, once a deload has been
  *    taken by hand, from the Monday after it ended (so the next one isn't due a week later);
  *  - manual: date ranges started from Settings ("deload the rest of this week").
  * Pure functions, shared by the server and the phone.

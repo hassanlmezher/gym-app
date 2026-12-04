@@ -9,7 +9,7 @@ Live: https://strengthlog-one.vercel.app
 - **Today** opens on today's split (Mon Push · Tue Pull · Wed Legs · Thu Rest · Fri Upper · Sat Lower · Sun Rest) with sets, reps and rest built in. The week strip previews other days.
 - **Offline-first**: every entry is saved on the phone first, then synced to the database when there is a connection. Settings → Your data shows sync status and saves or restores a backup file.
 - **Logging**: tap a lift → animated demo, set chips, big weight/reps steppers (hold to accelerate), plates-per-side for barbell lifts, rest timer with chime.
-- **Progression**: top set +2.5 kg (upper, 5 kg on a barbell) / +5 kg (lower) after hitting the top of the rep range 2 sessions running; back-offs ~12.5% lighter; every 6th week deloads (−20%, one set fewer).
+- **Progression**: top set +2.5 kg (upper, 5 kg on a barbell) / +5 kg (lower) after hitting the top of the rep range 2 sessions running; back-offs ~12.5% lighter; every 8th week deloads (−20%, one set fewer).
 - **Body**: one-tap weigh-in, 7-day average trend, flag when gaining >1%/week for 3 weeks.
 - **Streak**: years / months / days since 11 Jul 2026; +1 for each training day with every set logged, and for each rest day.
 - **History**: PR board (squat, bench, deadlift, weighted pull-up) with e1RM trend, past sessions.

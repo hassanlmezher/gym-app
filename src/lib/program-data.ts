@@ -102,6 +102,7 @@ export const EXERCISES: ExerciseSeed[] = [
   { slug: "deadlift", name: "Deadlift", bodyPart: "lower", category: "hinge", pattern: "deadlift", isMainLift: true, notes: "Wedge in, push the floor away, lock out with the glutes. Controlled down." },
   { slug: "bulgarian-split-squat", name: "Bulgarian Split Squats", bodyPart: "lower", category: "squat", pattern: "split-squat", perHand: true },
   { slug: "leg-extension", name: "Leg Extensions", bodyPart: "lower", category: "squat", pattern: "leg-extension" },
+  // Replaced by seated leg curls: kept so past sessions still show in History.
   { slug: "leg-curl", name: "Leg Curls", bodyPart: "lower", category: "hinge", pattern: "leg-curl" },
 ];
 
@@ -118,8 +119,8 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
       { exercise: "bench-press", sets: [...s("top", 1, 2, 4, 240), ...s("backoff", 2, 5, 7, 180)] },
       { exercise: "incline-db-press", sets: s("work", 3, 8, 10, 120) },
       { exercise: "db-shoulder-press", sets: s("work", 3, 8, 10, 120) },
-      { exercise: "cable-pushdown", sets: s("work", 3, 12, 15, 90) },
-      { exercise: "cable-lateral-raise", sets: s("work", 4, 12, 15, 90) },
+      { exercise: "cable-pushdown", sets: s("work", 3, 8, 10, 90) },
+      { exercise: "cable-lateral-raise", sets: s("work", 4, 8, 10, 90) },
     ],
   },
   {
@@ -128,11 +129,11 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     split: "Pull",
     focus: "Row Day",
     slots: [
-      { exercise: "pendlay-row", sets: [...s("top", 1, 3, 5, 240), ...s("backoff", 3, 6, 8, 180)] },
+      { exercise: "pendlay-row", sets: s("work", 4, 6, 8, 180) },
       { exercise: "lat-pulldown", sets: s("work", 3, 8, 10, 120) },
       { exercise: "machine-row", sets: s("work", 3, 8, 10, 120) },
-      { exercise: "face-pull", sets: s("work", 3, 15, 20, 90) },
-      { exercise: "db-curl", sets: s("work", 3, 10, 12, 90) },
+      { exercise: "face-pull", sets: s("work", 3, 8, 10, 90) },
+      { exercise: "db-curl", sets: s("work", 3, 8, 10, 90) },
     ],
   },
   {
@@ -143,9 +144,9 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     slots: [
       { exercise: "squat", sets: [...s("top", 1, 2, 3, 300), ...s("backoff", 2, 5, 7, 240)] },
       { exercise: "rdl", sets: s("work", 3, 8, 10, 180) },
-      { exercise: "leg-press", sets: s("work", 3, 10, 12, 180) },
-      { exercise: "seated-leg-curl", sets: s("work", 3, 12, 15, 120) },
-      { exercise: "standing-calf-raise", sets: s("work", 4, 12, 15, 90) },
+      { exercise: "leg-press", sets: s("work", 3, 8, 10, 180) },
+      { exercise: "seated-leg-curl", sets: s("work", 3, 8, 10, 120) },
+      { exercise: "standing-calf-raise", sets: s("work", 4, 8, 10, 90) },
     ],
   },
   {
@@ -163,11 +164,11 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     focus: "Volume Day",
     slots: [
       { exercise: "incline-bench", sets: [...s("top", 1, 4, 6, 240), ...s("backoff", 3, 6, 8, 180)] },
-      { exercise: "lat-pulldown", sets: [...s("top", 1, 6, 8, 180), ...s("backoff", 2, 8, 10, 120)] },
-      { exercise: "flat-db-bench", sets: s("work", 3, 10, 12, 120) },
+      { exercise: "lat-pulldown", sets: s("work", 3, 8, 10, 120) },
+      { exercise: "flat-db-bench", sets: s("work", 3, 8, 10, 120) },
       { exercise: "single-arm-cable-row", sets: s("work", 3, 8, 10, 120) },
-      { exercise: "overhead-triceps-ext", sets: s("work", 3, 12, 15, 90) },
-      { exercise: "hammer-curl", sets: s("work", 3, 12, 15, 90) },
+      { exercise: "overhead-triceps-ext", sets: s("work", 3, 8, 10, 90) },
+      { exercise: "hammer-curl", sets: s("work", 3, 8, 10, 90) },
     ],
   },
   {
@@ -178,8 +179,8 @@ export const PROGRAM_DAYS: ProgramDaySeed[] = [
     slots: [
       { exercise: "deadlift", sets: [...s("top", 1, 2, 2, 300), ...s("backoff", 2, 3, 5, 240)] },
       { exercise: "bulgarian-split-squat", note: "Reps per leg", sets: s("work", 3, 8, 10, 180) },
-      { exercise: "leg-extension", sets: s("work", 3, 12, 15, 120) },
-      { exercise: "leg-curl", sets: s("work", 3, 10, 12, 120) },
+      { exercise: "leg-extension", sets: s("work", 3, 8, 10, 120) },
+      { exercise: "seated-leg-curl", sets: s("work", 3, 8, 10, 120) },
     ],
   },
   {
@@ -205,8 +206,8 @@ export const RULES = {
   sessionsToProgress: 2,
   /** back-off sets = top set minus ~10–15% */
   backoffFactor: 0.875,
-  /** deload every 6th week: −20% top set, drop one set */
-  deloadEvery: 6,
+  /** deload every 8th week (about every 2 months): −20% top set, drop one set */
+  deloadEvery: 8,
   deloadFactor: 0.8,
   /** weekly bodyweight gain that triggers the gentle flag (fraction of bodyweight) */
   gainFlagPct: 0.01,

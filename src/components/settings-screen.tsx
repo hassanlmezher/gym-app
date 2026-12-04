@@ -119,7 +119,7 @@ export function SettingsScreen({
       <section className="mt-3 rounded-3xl bg-surface p-4">
         <h2 className="font-display text-[20px] font-bold uppercase">The rules</h2>
         <ul className="mt-2 space-y-1.5 text-[14px] leading-snug text-chalk-2">
-          <li>One heavy top set, then back-offs ~12.5% lighter.</li>
+          <li>Bench, incline, squat and deadlift: one heavy top set, then back-offs ~12.5% lighter.</li>
           <li>Stop 1 rep short (RPE 9). Never grind squats or pulls.</li>
           <li>
             Hit the top of the rep range 2 sessions running → +{RULES.incrementUpper} kg upper (5 kg on a barbell), +{RULES.incrementLower} kg lower.
