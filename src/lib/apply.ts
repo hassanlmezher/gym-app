@@ -17,8 +17,9 @@ export function applyOp(s: Snapshot, op: Op): Snapshot {
   const post = op.method === "POST";
   if (op.url === "/api/sets") {
     const row = op.body as SetRow;
+    const trainingTarget = row.trainingTarget ?? s.setLogs.find((x) => sameSet(x, row))?.trainingTarget;
     const rest = s.setLogs.filter((x) => !sameSet(x, row));
-    return { ...s, setLogs: post ? [...rest, { ...row, isTopSet: !!row.isTopSet }] : rest };
+    return { ...s, setLogs: post ? [...rest, { ...row, trainingTarget, isTopSet: !!row.isTopSet }] : rest };
   }
   if (op.url === "/api/bodyweight") {
     const row = op.body as { date: string; weightKg: number };

@@ -6,6 +6,7 @@ import { useGSAP } from "@gsap/react";
 import type { DayView, SlotView, getStreak } from "@/lib/views";
 import { repRange } from "@/lib/program-data";
 import { powerliftingEffortCue } from "@/lib/powerlifting";
+import type { TrainingTarget } from "@/lib/powerlifting-progress";
 import { addDays, DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
@@ -21,7 +22,7 @@ const k = (date: string, exId: number) => `${date}:${exId}`;
 
 function seedLogs(views: DayView[]): LogState {
   const s: LogState = {};
-  for (const v of views) for (const slot of v.slots) s[k(v.date, slot.exercise.id)] = Object.fromEntries(slot.logged.map((l) => [l.setNumber, { weightKg: l.weightKg, reps: l.reps }]));
+  for (const v of views) for (const slot of v.slots) s[k(v.date, slot.exercise.id)] = Object.fromEntries(slot.logged.map((l) => [l.setNumber, l]));
   return s;
 }
 
@@ -35,7 +36,6 @@ export function TodayScreen({
   programSwitch,
   powerlifting = false,
   planOverview,
-  backToToday,
 }: {
   today: string;
   views: DayView[];
@@ -44,7 +44,6 @@ export function TodayScreen({
   programSwitch: React.ReactNode;
   powerlifting?: boolean;
   planOverview?: React.ReactNode;
-  backToToday?: () => void;
 }) {
   const toast = useToast();
 
@@ -104,10 +103,10 @@ export function TodayScreen({
   );
 
   /* ── writes ── */
-  const logSet = async (slot: SlotView, setNumber: number, weightKg: number, reps: number) => {
+  const logSet = async (slot: SlotView, setNumber: number, weightKg: number, reps: number, trainingTarget?: TrainingTarget | null) => {
     const key = k(viewDate, slot.exercise.id);
     const prev = logs[key]?.[setNumber];
-    setLogs((s) => ({ ...s, [key]: { ...s[key], [setNumber]: { weightKg, reps } } }));
+    setLogs((s) => ({ ...s, [key]: { ...s[key], [setNumber]: { weightKg, reps, trainingTarget } } }));
     try {
       const res = await mutate("/api/sets", "POST", {
         programDayId: view.programDay.id,
@@ -116,6 +115,7 @@ export function TodayScreen({
         setNumber,
         weightKg,
         reps,
+        trainingTarget,
         isTopSet: slot.sets[setNumber - 1]?.kind === "top",
       });
       if (res.queued) toast({ text: "Saved on this phone. Will sync when back online.", tone: "offline" });
@@ -146,7 +146,7 @@ export function TodayScreen({
         action: {
           label: "Undo",
           run: () => {
-            void logSet(slot, setNumber, prev.weightKg, prev.reps);
+            void logSet(slot, setNumber, prev.weightKg, prev.reps, prev.trainingTarget);
           },
         },
       });
@@ -237,8 +237,8 @@ export function TodayScreen({
         })}
       </nav>
 
-      {!isToday && (byDate.has(today) || backToToday) && (
-        <button onClick={() => { if (backToToday) backToToday(); else setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
+      {!isToday && byDate.has(today) && (
+        <button onClick={() => { setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
           Viewing {DAY_NAMES[dowOf(selected)]} · back to today
         </button>
       )}
@@ -343,7 +343,7 @@ export function TodayScreen({
           slot={slot}
           readOnly={previewOnly}
           logged={logs[k(viewDate, slot.exercise.id)] ?? {}}
-          onLog={(n, w, r) => void logSet(slot, n, w, r)}
+          onLog={(n, w, r, target) => void logSet(slot, n, w, r, target)}
           onUndo={(n) => void undoSet(slot, n)}
           onClose={() => setOpenSlot(null)}
           nextName={nextSlotIndex >= 0 ? view.slots[nextSlotIndex].exercise.name : undefined}
@@ -369,8 +369,9 @@ function SetsLine({ label, sets }: { label: string; sets: { setNumber: number; w
 function PlannedSets({ slot }: { slot: SlotView }) {
   const groups = new Map<string, { count: number; label: string; effort?: string }>();
   slot.sets.forEach((set, i) => {
-    const weight = slot.suggestion.weights[i];
-    const reps = `${repRange(set)} ${set.repMax === 1 ? "rep" : "reps"}`;
+    const target = slot.targets?.[i];
+    const weight = target?.weightKg;
+    const reps = `${target?.reps ?? repRange(set)} ${(target?.reps ?? set.repMax) === 1 ? "rep" : "reps"}`;
     const label = weight == null ? reps : `${reps} at ${fmtKg(weight)} kg`;
     const key = `${label}:${set.rpe}`;
     const group = groups.get(key);

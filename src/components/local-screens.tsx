@@ -10,7 +10,7 @@ import { BodyScreen } from "./body-screen";
 import { HistoryScreen } from "./history-screen";
 import { SettingsScreen } from "./settings-screen";
 import { deloadOn, manualDeloadOn, nextAutoDeload } from "@/lib/deload";
-import { defaultPowerlifting, meetDateFor, powerliftingWeek, POWERLIFTING_WEEKS } from "@/lib/powerlifting";
+import { defaultPowerlifting } from "@/lib/powerlifting";
 import { PowerliftingOverview, PowerliftingPlanSettings, ProgramSwitch } from "./powerlifting-plan";
 
 export function useLocalState() {
@@ -71,15 +71,11 @@ function Switch({ data, today }: { data: Snapshot; today: string }) {
 function PowerliftingToday({ data }: { data: Snapshot }) {
   const today = useToday();
   const plan = useMemo(() => data.settings?.powerlifting ?? defaultPowerlifting(today), [data.settings?.powerlifting, today]);
-  const currentWeek = powerliftingWeek(plan.start, today);
-  const [previewWeek, setPreviewWeek] = useState<number | null>(null);
-  const week = previewWeek ?? Math.min(POWERLIFTING_WEEKS, Math.max(1, currentWeek));
   const views = useMemo(() => getPowerliftingViews(data,
-    Array.from({ length: 7 }, (_, i) => addDays(plan.start, (week - 1) * 7 + i)), plan), [data, plan, week]);
-  return <TodayScreen key={views[0].date} today={today} views={views} meetDate={meetDateFor(plan)} powerlifting
+    Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)), plan), [data, plan, today]);
+  return <TodayScreen key={views[0].date} today={today} views={views} meetDate={plan.meetDate ?? null} powerlifting
     programSwitch={<Switch data={data} today={today} />}
-    planOverview={<PowerliftingOverview week={week} currentWeek={currentWeek} onWeek={setPreviewWeek} plan={plan} />}
-    backToToday={previewWeek !== null && currentWeek >= 1 && currentWeek <= POWERLIFTING_WEEKS ? () => setPreviewWeek(null) : undefined} />;
+    planOverview={<PowerliftingOverview today={today} plan={plan} />} />;
 }
 
 function Body({ data }: { data: Snapshot }) {
@@ -113,7 +109,7 @@ function Settings({ data }: { data: Snapshot }) {
       deloads={s.deloads}
       nextDeload={nextAutoDeload(s, today)}
       programSwitch={<Switch data={data} today={today} />}
-      powerliftingSettings={powerlifting ? <PowerliftingPlanSettings key={JSON.stringify(plan)} plan={plan} /> : undefined}
+      powerliftingSettings={powerlifting ? <PowerliftingPlanSettings key={JSON.stringify(plan)} today={today} plan={plan} /> : undefined}
     />
   );
 }

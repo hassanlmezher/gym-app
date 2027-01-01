@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { ExerciseSlot } from "@/lib/program-data";
 import type { PowerliftingSettings, Program } from "@/lib/powerlifting";
+import type { TrainingTarget } from "@/lib/powerlifting-progress";
 
 export const exercises = pgTable(
   "exercises",
@@ -63,6 +64,7 @@ export const setLogs = pgTable(
     weightKg: numeric("weight_kg", { precision: 6, scale: 2, mode: "number" }).notNull(),
     reps: smallint("reps").notNull(),
     isTopSet: boolean("is_top_set").notNull().default(false),
+    trainingTarget: jsonb("training_target").$type<TrainingTarget>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

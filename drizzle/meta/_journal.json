@@ -36,6 +36,13 @@
       "when": 1798811456211,
       "tag": "0004_powerlifting_program",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798816891763,
+      "tag": "0005_adaptive_training_targets",
+      "breakpoints": true
     }
   ]
 }

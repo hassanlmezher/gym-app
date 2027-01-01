@@ -24,6 +24,7 @@ export async function GET() {
         weightKg: setLogs.weightKg,
         reps: setLogs.reps,
         isTopSet: setLogs.isTopSet,
+        trainingTarget: setLogs.trainingTarget,
       })
       .from(setLogs),
     db.select({ date: bodyweightLogs.date, weightKg: bodyweightLogs.weightKg }).from(bodyweightLogs),

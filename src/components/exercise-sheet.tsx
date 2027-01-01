@@ -9,6 +9,7 @@ import { LiftDemo } from "./lift-demo";
 import { BARBELL, snap, weightGrid } from "@/lib/progression";
 import { RULES, repRange } from "@/lib/program-data";
 import { powerliftingEffortCue } from "@/lib/powerlifting";
+import type { TrainingTarget } from "@/lib/powerlifting-progress";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, fmtClock } from "./rest-timer";
@@ -17,7 +18,7 @@ import type { SlotView } from "@/lib/views";
 
 gsap.registerPlugin(useGSAP);
 
-export type LoggedMap = Record<number, { weightKg: number; reps: number }>;
+export type LoggedMap = Record<number, { weightKg: number; reps: number; trainingTarget?: TrainingTarget | null }>;
 
 const KIND_LABEL = { top: "Top set", backoff: "Back-off", work: "Working" } as const;
 
@@ -90,7 +91,7 @@ export function ExerciseSheet({
 }: {
   slot: SlotView;
   logged: LoggedMap;
-  onLog: (setNumber: number, weightKg: number, reps: number) => void;
+  onLog: (setNumber: number, weightKg: number, reps: number, target?: TrainingTarget) => void;
   onUndo: (setNumber: number) => void;
   onClose: () => void;
   nextName?: string;
@@ -118,6 +119,8 @@ export function ExerciseSheet({
   const [weights, setWeights] = useState(() => sets.map((_, i) => startWeight(i)));
   const [reps, setReps] = useState(() => sets.map((_, i) => startReps(i)));
   const [editing, setEditing] = useState(false);
+  const [actualMode, setActualMode] = useState(false);
+  const [hard, setHard] = useState(false);
 
   // When the top set gets logged at a new weight, carry back-off weights along with it.
   const carryBackoff = (w: number) => {
@@ -131,8 +134,10 @@ export function ExerciseSheet({
   const chips = useRef<HTMLDivElement>(null);
   const { start: startRest, rest, remaining } = useRest();
 
-  const w = weights[active];
-  const r = reps[active];
+  const target = slot.targets?.[active];
+  const saved = logged[active + 1];
+  const w = target && !actualMode ? saved?.weightKg ?? target.weightKg : weights[active];
+  const r = target && !actualMode ? saved?.reps ?? target.reps : reps[active];
   const prescription = sets[active];
   const isLogged = !!logged[active + 1];
   const effort = prescription.rpe === undefined ? null : powerliftingEffortCue(prescription.rpe);
@@ -223,13 +228,21 @@ export function ExerciseSheet({
     haptic();
     setActive(i);
     setEditing(false);
+    setActualMode(false);
+  };
+
+  const enterActual = () => {
+    setWeights((values) => values.map((value, i) => i === active ? w : value));
+    setReps((values) => values.map((value, i) => i === active ? r : value));
+    setHard(!!saved?.trainingTarget?.hard);
+    setActualMode(true);
   };
 
   const log = () => {
     haptic("thud");
     spark.current?.spark();
     const setNo = active + 1;
-    onLog(setNo, w, r);
+    onLog(setNo, w, r, target ? { ...target, hard: actualMode && hard } : undefined);
     if (active === 0) carryBackoff(w);
     // stamp the chip
     const chip = chips.current?.querySelector<HTMLElement>(`[data-set="${setNo}"]`);
@@ -247,6 +260,7 @@ export function ExerciseSheet({
       startRest(prescription.restSec, `Next up: ${nextName}`);
     }
     setEditing(false);
+    setActualMode(false);
   };
 
   const undo = () => {
@@ -303,6 +317,7 @@ export function ExerciseSheet({
             {sets.map((s, i) => {
               const l = logged[i + 1];
               const on = i === active;
+              const planned = slot.targets?.[i];
               const prev = slot.previous?.sets.find((p) => p.setNumber === i + 1);
               return (
                 <button
@@ -318,7 +333,7 @@ export function ExerciseSheet({
                     {slot.planned ? `Set ${i + 1}` : `${i + 1} · ${s.kind === "top" ? "Top" : s.kind === "backoff" ? "Back-off" : "Set"}`}
                   </span>
                   <span className="font-display text-[17px] leading-tight font-bold tnum">
-                    {repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">{s.repMax === 1 ? "rep" : "reps"}</span>
+                    {planned?.reps ?? repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">{(planned?.reps ?? s.repMax) === 1 ? "rep" : "reps"}</span>
                   </span>
                   {slot.planned && suggestion.weights[i] != null && (
                     <span className="text-[12px] text-chalk-2">{fmtKg(suggestion.weights[i]!)} kg</span>
@@ -347,7 +362,7 @@ export function ExerciseSheet({
           <section className="sheet-reveal mt-4 px-4" aria-label="Weight">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">
-                {slot.planned ? `Set ${active + 1} weight` : `${setLabel(prescription.kind)} · weight`}
+                {target ? (actualMode ? "Actual weight" : `Set ${active + 1} weight`) : `${setLabel(prescription.kind)} · weight`}
               </span>
               {active === 0 && suggestion.reason === "progress" && (
                 <span className="flex items-center gap-1 rounded-full bg-red/15 px-2.5 py-1 text-[12px] font-bold text-red-ink">
@@ -356,13 +371,14 @@ export function ExerciseSheet({
               )}
             </div>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <Stepper onStep={decW} label={`Minus ${step} kilograms`}>
+              {(!target || actualMode) && <Stepper onStep={decW} label={`Minus ${step} kilograms`}>
                 <IconMinus size={26} />
-              </Stepper>
+              </Stepper>}
               <button
                 className="flex min-w-0 flex-1 items-baseline justify-center"
                 onClick={() => setEditing(true)}
-                aria-label={`Weight ${w} ${unit}. Tap to type.`}
+                disabled={!!target && !actualMode}
+                aria-label={`Weight ${w} ${unit}${target && !actualMode ? "" : ". Tap to type."}`}
               >
                 {editing ? (
                   <input
@@ -384,9 +400,9 @@ export function ExerciseSheet({
                 )}
                 <span className="ml-1.5 font-display text-[20px] font-semibold text-chalk-3">{unit}</span>
               </button>
-              <Stepper onStep={incW} label={`Plus ${step} kilograms`}>
+              {(!target || actualMode) && <Stepper onStep={incW} label={`Plus ${step} kilograms`}>
                 <IconPlus size={26} />
-              </Stepper>
+              </Stepper>}
             </div>
             {effort && (
               <div className="mt-2 rounded-xl bg-bg px-3 py-2.5 text-[13px] leading-snug text-chalk-2">
@@ -395,7 +411,7 @@ export function ExerciseSheet({
                 {prescription.percent !== undefined && slot.referenceMaxKg !== undefined && (
                   <details className="mt-2">
                     <summary className="cursor-pointer font-semibold text-red-ink">How was the weight picked?</summary>
-                    <p className="mt-1">The plan uses {prescription.percent}% of your estimated max of {fmtKg(slot.referenceMaxKg)} kg for this lift and rounds to a weight you can load. You can update that estimate in Settings.</p>
+                    <p className="mt-1">Your recent sets put your training max at {fmtKg(slot.referenceMaxKg)} kg. This set starts at {prescription.percent}% of that estimate. A harder set earlier in the session can lower the next target.</p>
                   </details>
                 )}
               </div>
@@ -414,21 +430,24 @@ export function ExerciseSheet({
               <div>
                 <div className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">Reps</div>
                 <div className={`text-[13px] font-medium ${repsHit ? "text-green" : "text-chalk-2"}`}>
-                  {slot.planned ? `Do ${repRange(prescription)} ${prescription.repMax === 1 ? "rep" : "reps"}` : repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
+                  {target ? `Target ${target.reps} ${target.reps === 1 ? "rep" : "reps"}` : repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <Stepper onStep={decR} label="One rep fewer">
+                {(!target || actualMode) && <Stepper onStep={decR} label="One rep fewer">
                   <IconMinus size={24} />
-                </Stepper>
+                </Stepper>}
                 <span className="w-[64px] text-center font-display leading-none font-extrabold">
                   <Counter value={r} fontSize={52} fontWeight={800} duration={0.45} intro={false} />
                 </span>
-                <Stepper onStep={incR} label="One rep more">
+                {(!target || actualMode) && <Stepper onStep={incR} label="One rep more">
                   <IconPlus size={24} />
-                </Stepper>
+                </Stepper>}
               </div>
             </div>
+            {actualMode && <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 text-[14px] text-chalk-2">
+              <input type="checkbox" checked={hard} onChange={(e) => setHard(e.target.checked)} className="size-5 accent-red" /> Felt harder than planned
+            </label>}
             <p className="mt-2 text-center text-[12px] text-chalk-3">
               Rest {fmtClock(prescription.restSec)} after this set{!slot.planned && " · stop 1 rep short"}
             </p>
@@ -438,7 +457,23 @@ export function ExerciseSheet({
 
         {/* action bar — thumb zone */}
         <div className="shrink-0 border-t border-line/60 bg-surface px-4 pt-3" style={{ paddingBottom: "calc(var(--safe-bottom) + 12px)" }}>
-          {readOnly ? <p className="py-3 text-center text-[14px] text-chalk-2">Preview · logging opens on the session date</p> : allDone && onNext && nextName && logged[active + 1]?.weightKg === w && logged[active + 1]?.reps === r ? (
+          {readOnly ? <p className="py-3 text-center text-[14px] text-chalk-2">Preview · logging opens on the session date</p> : target ? (
+            <div className="flex gap-2">
+              {actualMode ? (
+                <>
+                  <button type="button" onClick={() => { setEditing(false); setActualMode(false); }} className="press min-h-14 rounded-2xl bg-surface-3 px-3 text-[14px] font-semibold">Cancel</button>
+                  <button type="button" onClick={log} className="log-btn press min-h-14 flex-1 rounded-2xl bg-red px-3 font-bold">Save {fmtKg(w)} kg × {r}</button>
+                </>
+              ) : (
+                <>
+                  {isLogged && <button type="button" onClick={undo} aria-label="Undo this set" className="press grid min-h-14 w-12 place-items-center rounded-2xl bg-surface-3"><IconUndo size={22} /></button>}
+                  <button type="button" onClick={enterActual} className="press min-h-14 flex-1 rounded-2xl bg-surface-3 px-2 text-[14px] font-semibold">{isLogged ? "Edit result" : "Different result"}</button>
+                  {!isLogged && <button type="button" onClick={log} className="log-btn press min-h-14 flex-1 rounded-2xl bg-red px-2 font-bold">Did it</button>}
+                  {allDone && onNext && nextName && <button type="button" onClick={onNext} className="press min-h-14 flex-1 rounded-2xl bg-chalk px-2 text-[14px] font-bold text-bg">Next lift</button>}
+                </>
+              )}
+            </div>
+          ) : allDone && onNext && nextName && logged[active + 1]?.weightKg === w && logged[active + 1]?.reps === r ? (
             <div className="flex gap-2">
               <button onClick={undo} aria-label="Undo this set" className="press grid h-16 w-16 place-items-center rounded-2xl bg-surface-3 text-chalk-2">
                 <IconUndo size={24} />

@@ -6,9 +6,10 @@ import type { Exercise, ProgramDay } from "@/db/schema";
 import type { AbRow } from "./ab";
 import { RULES, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
-import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
+import { e1rm, roundTo, suggest, type Suggestion, weightGrid } from "./progression";
 import { deloadMemo, deloadOn, type DeloadRange, type DeloadSettings } from "./deload";
-import { powerliftingDeload, powerliftingSession, powerliftingWeek, type PowerliftingSettings, type Program } from "./powerlifting";
+import { powerliftingDay, type PowerliftingSettings, type Program } from "./powerlifting";
+import { accessoryTarget, adjustment, roundMainLoad, trainingMax, trainingSessions, type TrainingTarget } from "./powerlifting-progress";
 
 export interface SetRow {
   programDayId: number;
@@ -18,6 +19,7 @@ export interface SetRow {
   weightKg: number;
   reps: number;
   isTopSet: boolean;
+  trainingTarget?: TrainingTarget | null;
 }
 export interface Snapshot {
   exercises: Exercise[];
@@ -61,7 +63,8 @@ export interface SlotView {
   suggestion: Suggestion;
   planned?: boolean;
   referenceMaxKg?: number;
-  logged: { setNumber: number; weightKg: number; reps: number }[];
+  targets?: TrainingTarget[];
+  logged: Pick<SetRow, "setNumber" | "weightKg" | "reps" | "trainingTarget">[];
   /** what was actually done the last time this lift came up on this program day */
   previous: { date: string; sets: { setNumber: number; weightKg: number; reps: number }[] } | null;
 }
@@ -162,48 +165,71 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   });
 }
 
+function withLegacyTargets(logs: SetRow[], slug: string, plan: PowerliftingSettings, initial?: number) {
+  const regularPlan = { ...plan, meetDate: null };
+  return logs.map((row): SetRow => {
+    if (row.trainingTarget || row.date < plan.start) return row;
+    const session = powerliftingDay(regularPlan, row.date);
+    if (session.deload || session.week > 48) return row;
+    const slot = session.slots.find((exercise) => exercise.exercise === slug);
+    const set = slot?.sets[row.setNumber - 1];
+    if (!slot || !set) return row;
+    const primary = slot.sets[0]?.kind === "top";
+    const weightKg = initial && set.percent !== undefined ? roundMainLoad(initial * set.percent / 100) : row.weightKg;
+    return { ...row, trainingTarget: { weightKg, reps: set.repMin, setCount: slot.sets.length, session: primary ? "primary" : "work" } };
+  });
+}
+
 export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: PowerliftingSettings): DayView[] {
   const days = new Map(snap.programDays.filter((d) => d.program === "powerlifting").map((d) => [d.dayOfWeek, d]));
+  const ids = new Set([...days.values()].map((d) => d.id));
   const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
-  const logs = [...snap.setLogs].sort(byDateThenSet);
+  const raw = snap.setLogs.filter((row) => ids.has(row.programDayId)).sort(byDateThenSet);
+  const history = new Map(snap.exercises.map((ex) => [
+    ex.id, withLegacyTargets(raw.filter((row) => row.exerciseId === ex.id), ex.slug, plan, plan.maxes[ex.slug as keyof typeof plan.maxes]),
+  ]));
   return dates.map((date) => {
     const dow = dowOf(date);
     const day = days.get(dow);
-    const week = powerliftingWeek(plan.start, date);
-    const deload = powerliftingDeload(week);
-    const session = powerliftingSession(week, dow, plan.meetDay);
+    const session = powerliftingDay(plan, date);
     const slots = session.slots.flatMap((slot, slotIndex): SlotView[] => {
       const exercise = bySlug.get(slot.exercise);
       if (!exercise || !day) return [];
-      const mine = logs.filter((row) => row.programDayId === day.id && row.exerciseId === exercise.id);
-      const last = mine.find((row) => row.date < date && !powerliftingDeload(powerliftingWeek(plan.start, row.date)));
-      const previous = last ? { date: last.date, sets: mine.filter((row) => row.date === last.date) } : null;
-      const max = plan.maxes[slot.exercise as keyof typeof plan.maxes];
-      const weights = slot.sets.map((set, i) => {
-        if (set.percent !== undefined && max) return Math.max(20, Math.round((max * set.percent) / 250) * 2.5);
-        const previousWeight = previous?.sets.find((row) => row.setNumber === i + 1)?.weightKg ?? previous?.sets[0]?.weightKg;
-        const base = previousWeight ?? (slot.exercise === "lat-pulldown" ? 75 : null);
-        return base != null && deload ? Math.max(2.5, Math.round(base * 0.8 / 2.5) * 2.5) : base;
+      const past = history.get(exercise.id) ?? [];
+      const logged = raw.filter((row) => row.programDayId === day.id && row.exerciseId === exercise.id && row.date === date);
+      const last = past.find((row) => row.programDayId === day.id && row.date < date && row.trainingTarget?.session !== "recovery" && row.trainingTarget?.session !== "meet");
+      const previous = last ? { date: last.date, sets: past.filter((row) => row.date === last.date && row.programDayId === day.id) } : null;
+      const sessions = trainingSessions(past, date);
+      const base = plan.maxes[slot.exercise as keyof typeof plan.maxes];
+      const max = base === undefined ? undefined : trainingMax(base, sessions, slot.exercise === "bench-press");
+      const mode = session.phase === "Meet day" ? "meet" : session.deload || session.phase === "Taper" || session.phase === "Opener practice" ? "recovery" : slot.sets[0].kind === "top" ? "primary" : "work";
+      const accessory = accessoryTarget(slot.exercise, slot.sets[0].repMin, slot.sets[0].repMax, sessions.at(-1));
+      const targets = slot.sets.map((set, index): TrainingTarget => {
+        const saved = logged.find((row) => row.setNumber === index + 1)?.trainingTarget;
+        if (saved) return saved;
+        const scale = mode === "meet" ? 1 : Math.min(1, ...logged.filter((row) => row.setNumber <= index).map(adjustment));
+        const mainWeight = max !== undefined && set.percent !== undefined ? roundMainLoad(max * set.percent / 100) : null;
+        const accessoryWeight = accessory.weightKg * (session.deload ? 0.8 : 1);
+        return {
+          weightKg: mainWeight === null ? Math.max(2.5, roundTo(accessoryWeight * scale)) : roundMainLoad(mainWeight * scale),
+          reps: mainWeight === null ? accessory.reps : set.repMin,
+          session: mode, setCount: slot.sets.length,
+        };
       });
       return [{
         slotIndex,
         exercise: { ...exercise, name: slot.name ?? exercise.name, notes: slot.note ?? exercise.notes },
-        sets: slot.sets,
-        droppedSets: 0,
-        suggestion: { weights, reason: "first" },
-        planned: true,
-        referenceMaxKg: max,
-        logged: mine.filter((row) => row.date === date),
-        previous,
+        sets: slot.sets, droppedSets: 0,
+        suggestion: { weights: targets.map((target) => target.weightKg), reason: "first" },
+        targets, planned: true, referenceMaxKg: max, logged, previous,
       }];
     });
-    const defaultFocus = day?.focus ?? "Workout";
     return {
-      date, week, deload, slots,
+      date, week: session.week, deload: !!session.deload, slots,
       programDay: {
         id: day?.id ?? 0, dayOfWeek: dow, name: day?.name ?? "",
-        split: slots.length ? (week === 52 ? (session.focus === "Meet or mock meet" ? "Meet" : "Primer") : day!.split) : "Rest",
-        focus: session.focus ?? defaultFocus,
+        split: !slots.length ? "Rest" : session.phase === "Meet day" ? "Meet" : session.phase === "Taper" ? "Taper" : session.phase === "Opener practice" ? "Peak" : day!.split,
+        focus: session.focus ?? day?.focus ?? "Workout",
         note: session.note ?? day?.note ?? null,
       },
     };
