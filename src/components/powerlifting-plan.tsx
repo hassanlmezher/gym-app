@@ -80,11 +80,16 @@ export function PowerliftingOverview({
           <div key={slug} className="rounded-xl bg-bg px-2 py-2">
             <dt className="text-[12px] font-semibold text-chalk-2">{label}</dt>
             <dd className="font-display text-[23px] leading-tight font-bold text-red-ink">{goal} kg</dd>
-            <dd className="text-[11px] text-chalk-2">{plan.maxes[slug]} kg ref.</dd>
+            <dd className="text-[11px] text-chalk-2">{plan.maxes[slug]} kg estimated max</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[12px] text-chalk-2">575 kg target total · Use the RPE caps when choosing loads.</p>
+      <p className="mt-2 text-[12px] text-chalk-2">575 kg target total</p>
+      <p className="mt-2 text-[13px] leading-snug text-chalk-2">Warm up first. Do the listed reps and leave the extra reps in the tank.</p>
+      <details className="mt-2 text-[13px] leading-snug text-chalk-2">
+        <summary className="cursor-pointer font-semibold text-red-ink">Why are some workouts short?</summary>
+        <p className="mt-1">Monday of week 1 has 13 working sets across three exercises. Friday has six sets so you can focus on sumo and recover for Saturday. Bench works your front shoulders and triceps. Rows and pulldowns work your upper back and biceps.</p>
+      </details>
     </section>
   );
 }
@@ -102,7 +107,7 @@ export function PowerliftingPlanSettings({ plan }: { plan: PowerliftingSettings 
       maxes: Object.fromEntries(LIFTS.map(({ slug }) => [slug, Number(data.get(slug))])),
     });
     if (!next) {
-      toast({ text: "Choose a Monday start and reference maxes from 20 to 550 kg.", tone: "error" });
+      toast({ text: "Choose a Monday start and estimated maxes from 20 to 550 kg.", tone: "error" });
       return;
     }
     setSaving(true);
@@ -130,14 +135,14 @@ export function PowerliftingPlanSettings({ plan }: { plan: PowerliftingSettings 
           </label>
         </div>
         <fieldset className="grid grid-cols-3 gap-2">
-          <legend className="mb-1 font-display text-[20px] font-bold uppercase">Reference maxes (kg)</legend>
+          <legend className="mb-1 font-display text-[20px] font-bold uppercase">Estimated maxes (kg)</legend>
           {LIFTS.map(({ slug, label }) => (
             <label key={slug} className="min-w-0 text-[13px] font-semibold">{label}
               <input className={input} name={slug} type="number" inputMode="decimal" min={20} max={550} step="any" defaultValue={plan.maxes[slug]} required />
             </label>
           ))}
         </fieldset>
-        <p className="text-[13px] text-chalk-2">Starting estimates from your doubles are about 91 bench, 128 squat and 171 sumo. Keep these current with clean singles. The goal weights are separate.</p>
+        <p className="text-[13px] text-chalk-2">Enter what you could lift once today. The app uses these numbers to pick starting weights for your sets. Review them after each deload.</p>
         <button disabled={saving} className="press min-h-11 w-full rounded-xl bg-red px-3 font-bold disabled:opacity-50">Save powerlifting settings</button>
       </form>
       <PowerliftingGuide />
@@ -146,6 +151,7 @@ export function PowerliftingPlanSettings({ plan }: { plan: PowerliftingSettings 
 }
 
 const READINGS = [
+  ["ACSM strength training guidelines", "https://pubmed.ncbi.nlm.nih.gov/41843416/"],
   ["Strength loading and sets", "https://bjsm.bmj.com/content/early/2023/07/06/bjsports-2023-106807"],
   ["Training frequency at matched volume", "https://pmc.ncbi.nlm.nih.gov/articles/PMC8363540/"],
   ["Periodization and maximal strength", "https://pubmed.ncbi.nlm.nih.gov/35044672/"],
@@ -162,8 +168,8 @@ function PowerliftingGuide() {
         <p>Weeks 1–12 build volume. Weeks 13–24 and 25–36 shift toward heavier work. Weeks 37–48 emphasize competition lifts and commands. Every fourth week through 48 cuts sets and load. Weeks 49–52 rehearse openers, taper and finish on the platform.</p>
         <p>Monday pairs squat and bench. Tuesday is light sumo and back work. Thursday is bench volume. Friday is heavy sumo. Saturday is lighter squat and long-pause bench. Wednesday and Sunday are rest days in the regular blocks.</p>
         <p>Warm up before each main lift. Start with an empty bar for squat and bench and a light pull from normal plate height for sumo. Build with roughly 5 reps at 40%, 3 at 55%, 2 at 65% and singles above that as needed. Skip any warm-up at or above your first work weight.</p>
-        <p>RPE 6 ≈ four reps left, RPE 7 ≈ three, and RPE 8 ≈ two. Treat RPE as a cap. If a work set exceeds it, lower the next set by 2.5–5%. End a set if you miss a rep or lose position. If several sessions overshoot, take a lighter week modeled on the next deload. The app assumes 1.25 kg plates. Round down if your gym only has 2.5 kg plates.</p>
-        <p>Review your command singles in weeks 11, 23, 35 and 47. If two recent singles come in under the cap with clean technique, raise the reference max by 2.5 kg on bench and up to 5 kg on squat or sumo for the next block. Repeat the reference if the cap was accurate. Lower it 2.5–5% if multiple sessions overshot. For accessories, add the smallest available increment after all sets reach the top of the rep range at RPE 7.</p>
+        <p>The first single is one clean practice rep after warming up. The sets that follow supply most of the work. Reps in the tank are extra reps you could still do with good form. If you finish a set with fewer than the listed number left, lower the next set by 2.5–5%. Stop if you lose position. The app assumes 1.25 kg plates. Round down if your gym only has 2.5 kg plates.</p>
+        <p>Review your estimated maxes after each deload. If the last two regular sessions for a lift were clearly easier than prescribed, try raising the estimate by 2.5 kg for bench or 2.5–5 kg for squat or sumo. A recent clean single or double can also inform a new estimate. Keep the weight steady when effort feels right, and lower the estimate if you repeatedly overshoot. For accessories, add the smallest increment when all sets reach the high end of the rep range with three reps still in the tank.</p>
         <p>Week 50 rehearses openers. On the platform, open with a weight you can make on a bad day. Take a conservative second and judge the third from how it moves. A 575 kg total is a stretch target and placing depends on the field. If you compete in the IPF men’s division, 94 kg falls in the 105 kg class. Check the federation’s rules and entry requirements when you pick a meet.</p>
         <ul className="space-y-1">
           {READINGS.map(([label, href]) => <li key={href}><a className="text-red-ink underline underline-offset-4" href={href} target="_blank" rel="noreferrer">{label}</a></li>)}

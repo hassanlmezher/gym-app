@@ -60,6 +60,7 @@ export interface SlotView {
   droppedSets: number;
   suggestion: Suggestion;
   planned?: boolean;
+  referenceMaxKg?: number;
   logged: { setNumber: number; weightKg: number; reps: number }[];
   /** what was actually done the last time this lift came up on this program day */
   previous: { date: string; sets: { setNumber: number; weightKg: number; reps: number }[] } | null;
@@ -191,6 +192,7 @@ export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: Powe
         droppedSets: 0,
         suggestion: { weights, reason: "first" },
         planned: true,
+        referenceMaxKg: max,
         logged: mine.filter((row) => row.date === date),
         previous,
       }];

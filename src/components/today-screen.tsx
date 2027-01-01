@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import type { DayView, SlotView, getStreak } from "@/lib/views";
 import { repRange } from "@/lib/program-data";
+import { powerliftingEffortCue } from "@/lib/powerlifting";
 import { addDays, DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
@@ -274,7 +275,7 @@ export function TodayScreen({
               const complete = n >= s.sets.length;
               const top =
                 l[1]?.weightKg ??
-                (s.planned || s.suggestion.reason === "deload" ? s.suggestion.weights[0] : null) ??
+                (s.suggestion.reason === "deload" ? s.suggestion.weights[0] : null) ??
                 s.previous?.sets.find((p) => p.setNumber === 1)?.weightKg ??
                 s.suggestion.weights[0];
               const unit = s.exercise.addedWeight ? "+kg" : "kg";
@@ -291,7 +292,7 @@ export function TodayScreen({
                     <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
                       <div>
                         <div className={`text-[17px] leading-tight font-semibold ${complete ? "text-chalk-2" : ""}`}>{s.exercise.name}</div>
-                        <div className={`mt-0.5 text-[13px] ${s.planned ? "text-chalk-2" : "text-chalk-3"}`}>{describeSets(s)}</div>
+                        {s.planned ? <PlannedSets slot={s} /> : <div className="mt-0.5 text-[13px] text-chalk-3">{describeSets(s)}</div>}
                         {n > 0 && <SetsLine label="Did" sets={Object.entries(l).map(([num, x]) => ({ setNumber: Number(num), ...x }))} />}
                         {s.previous && <SetsLine label="Last" sets={s.previous.sets} />}
                       </div>
@@ -304,7 +305,7 @@ export function TodayScreen({
                         ))}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end justify-center">
+                    {(complete || !s.planned) && <div className="flex shrink-0 flex-col items-end justify-center">
                       {complete ? (
                         <span className="grid size-11 place-items-center rounded-full bg-chalk text-bg">
                           <IconCheck size={22} />
@@ -326,7 +327,7 @@ export function TodayScreen({
                       ) : (
                         <span className="rounded-full bg-surface-3 px-2.5 py-1 text-[11px] font-bold tracking-wide text-chalk-2 uppercase">Set weight</span>
                       )}
-                    </div>
+                    </div>}
                   </button>
                 </li>
               );
@@ -365,15 +366,30 @@ function SetsLine({ label, sets }: { label: string; sets: { setNumber: number; w
   );
 }
 
+function PlannedSets({ slot }: { slot: SlotView }) {
+  const groups = new Map<string, { count: number; label: string; effort?: string }>();
+  slot.sets.forEach((set, i) => {
+    const weight = slot.suggestion.weights[i];
+    const reps = `${repRange(set)} ${set.repMax === 1 ? "rep" : "reps"}`;
+    const label = weight == null ? reps : `${reps} at ${fmtKg(weight)} kg`;
+    const key = `${label}:${set.rpe}`;
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { count: 1, label, effort: set.rpe === undefined ? undefined : powerliftingEffortCue(set.rpe) });
+  });
+  return (
+    <span className="mt-1 block space-y-1.5 text-[13px] leading-snug">
+      {[...groups].map(([key, { count, label, effort }]) => (
+        <span key={key} className="block">
+          <span className="block font-semibold text-chalk tnum">{count} {count === 1 ? "set" : "sets"} of {label}</span>
+          {effort && <span className="block text-chalk-2">{effort}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function describeSets(s: SlotView) {
-  if (s.planned) {
-    const groups = new Map<string, number>();
-    for (const set of s.sets) {
-      const label = `${repRange(set)} @${set.rpe}${set.percent === undefined ? "" : ` · ${set.percent}%`}`;
-      groups.set(label, (groups.get(label) ?? 0) + 1);
-    }
-    return [...groups].map(([label, count]) => `${count}×${label}`).join(" + ");
-  }
   const top = s.sets.filter((x) => x.kind === "top");
   const back = s.sets.filter((x) => x.kind === "backoff");
   const work = s.sets.filter((x) => x.kind === "work");

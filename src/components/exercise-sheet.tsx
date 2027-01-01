@@ -8,6 +8,7 @@ import ClickSpark, { type ClickSparkHandle } from "./reactbits/ClickSpark";
 import { LiftDemo } from "./lift-demo";
 import { BARBELL, snap, weightGrid } from "@/lib/progression";
 import { RULES, repRange } from "@/lib/program-data";
+import { powerliftingEffortCue } from "@/lib/powerlifting";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, fmtClock } from "./rest-timer";
@@ -134,6 +135,7 @@ export function ExerciseSheet({
   const r = reps[active];
   const prescription = sets[active];
   const isLogged = !!logged[active + 1];
+  const effort = prescription.rpe === undefined ? null : powerliftingEffortCue(prescription.rpe);
 
   /* ── enter / exit ── */
   useGSAP(
@@ -313,14 +315,13 @@ export function ExerciseSheet({
                   }`}
                 >
                   <span className={`text-[10px] font-bold tracking-wider uppercase ${s.kind === "top" ? "text-red-ink" : ""}`}>
-                    {i + 1} · {s.kind === "top" ? "Top" : s.kind === "backoff" ? "Back-off" : "Set"}
+                    {slot.planned ? `Set ${i + 1}` : `${i + 1} · ${s.kind === "top" ? "Top" : s.kind === "backoff" ? "Back-off" : "Set"}`}
                   </span>
                   <span className="font-display text-[17px] leading-tight font-bold tnum">
-                    {repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">reps</span>
+                    {repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">{s.repMax === 1 ? "rep" : "reps"}</span>
                   </span>
-                  {s.rpe !== undefined && <span className="text-[12px] font-semibold text-red-ink">RPE ≤ {s.rpe}</span>}
                   {slot.planned && suggestion.weights[i] != null && (
-                    <span className="text-[12px] text-chalk-2">{fmtKg(suggestion.weights[i]!)} kg{s.percent !== undefined ? ` · ${s.percent}%` : ""}</span>
+                    <span className="text-[12px] text-chalk-2">{fmtKg(suggestion.weights[i]!)} kg</span>
                   )}
                   {l && (
                     <span className="mt-1 text-[12px] leading-tight font-bold whitespace-nowrap text-chalk tnum">
@@ -346,7 +347,7 @@ export function ExerciseSheet({
           <section className="sheet-reveal mt-4 px-4" aria-label="Weight">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">
-                {setLabel(prescription.kind)} · weight
+                {slot.planned ? `Set ${active + 1} weight` : `${setLabel(prescription.kind)} · weight`}
               </span>
               {active === 0 && suggestion.reason === "progress" && (
                 <span className="flex items-center gap-1 rounded-full bg-red/15 px-2.5 py-1 text-[12px] font-bold text-red-ink">
@@ -387,6 +388,18 @@ export function ExerciseSheet({
                 <IconPlus size={26} />
               </Stepper>
             </div>
+            {effort && (
+              <div className="mt-2 rounded-xl bg-bg px-3 py-2.5 text-[13px] leading-snug text-chalk-2">
+                <p className="font-semibold text-chalk">{effort}.</p>
+                <p className="mt-0.5">Do only the listed reps. Lower the weight if the set feels harder than this.</p>
+                {prescription.percent !== undefined && slot.referenceMaxKg !== undefined && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer font-semibold text-red-ink">How was the weight picked?</summary>
+                    <p className="mt-1">The plan uses {prescription.percent}% of your estimated max of {fmtKg(slot.referenceMaxKg)} kg for this lift and rounds to a weight you can load. You can update that estimate in Settings.</p>
+                  </details>
+                )}
+              </div>
+            )}
             {reasonText && <p className="mt-1 text-center text-[13px] text-chalk-2">{reasonText}</p>}
             {barbell && (
               <div className="mt-3 rounded-2xl bg-bg px-3 py-1.5">
@@ -401,7 +414,7 @@ export function ExerciseSheet({
               <div>
                 <div className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">Reps</div>
                 <div className={`text-[13px] font-medium ${repsHit ? "text-green" : "text-chalk-2"}`}>
-                  {repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
+                  {slot.planned ? `Do ${repRange(prescription)} ${prescription.repMax === 1 ? "rep" : "reps"}` : repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
                 </div>
               </div>
               <div className="flex items-center gap-1">
@@ -417,7 +430,7 @@ export function ExerciseSheet({
               </div>
             </div>
             <p className="mt-2 text-center text-[12px] text-chalk-3">
-              Rest {fmtClock(prescription.restSec)} after this set · {prescription.rpe === undefined ? "stop 1 rep short" : `cap at RPE ${prescription.rpe}`}
+              Rest {fmtClock(prescription.restSec)} after this set{!slot.planned && " · stop 1 rep short"}
             </p>
           </section>
           <div className="h-4" />

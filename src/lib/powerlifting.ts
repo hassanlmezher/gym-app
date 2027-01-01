@@ -54,6 +54,13 @@ export function powerliftingPhase(week: number) {
 
 export const powerliftingDeload = (week: number) => week >= 1 && week <= 48 && week % 4 === 0;
 
+export function powerliftingEffortCue(rpe: number) {
+  const repsLeft = 10 - rpe;
+  if (repsLeft < 1) return "Keep the rep clean and avoid an all-out grind";
+  if (!Number.isInteger(repsLeft)) return `Aim to have ${Math.floor(repsLeft)}–${Math.ceil(repsLeft)} reps left`;
+  return `Keep at least ${repsLeft} ${repsLeft === 1 ? "rep" : "reps"} in the tank`;
+}
+
 type Prescription = [sets: number, reps: number, percent: number, rpe: number];
 type Loading = {
   single: [percent: number, rpe: number];
