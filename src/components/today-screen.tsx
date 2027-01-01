@@ -159,6 +159,44 @@ export function TodayScreen({
   const slot = openSlot != null ? view.slots[openSlot] : null;
   const nextSlotIndex = openSlot != null ? view.slots.findIndex((s, i) => i > openSlot && Object.keys(logs[k(viewDate, s.exercise.id)] ?? {}).length < s.sets.length) : -1;
 
+  const weekStrip = (
+    <nav aria-label="Training week" className="mt-5 grid grid-cols-7 gap-1.5">
+      {views.map((v) => {
+        const dow = v.programDay.dayOfWeek;
+        const d = v.date;
+        const on = d === selected;
+        const isT = d === today;
+        const trained = v.slots.some((s) => Object.keys(logs[k(d, s.exercise.id)] ?? {}).length > 0);
+        const rest = v.programDay.split === "Rest";
+        return (
+          <button
+            key={d}
+            type="button"
+            onClick={() => {
+              setOpenSlot(null);
+              setSelected(d);
+            }}
+            aria-pressed={on}
+            aria-current={isT ? "date" : undefined}
+            aria-label={`${DAY_NAMES[dow]}: ${rest ? "rest" : v.programDay.split}`}
+            className={`press relative flex h-[62px] flex-col items-center justify-center rounded-2xl ${
+              on ? "bg-chalk text-bg" : isT ? "bg-surface-3 text-chalk" : "bg-surface text-chalk-2"
+            }`}
+          >
+            <span className={`text-[11px] font-bold ${on ? "text-bg/60" : "text-chalk-3"}`}>{powerlifting ? DAY_NAMES[dow].slice(0, 3) : SPLIT_LETTER[dow]}</span>
+            <span className="font-display text-[13.5px] leading-tight font-bold tracking-tight uppercase">{rest ? "Rest" : v.programDay.split === "Strength" ? "S+B" : v.programDay.split}</span>
+            {isT && !on && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-red" />}
+            {trained && (
+              <span className={`absolute -top-1 -right-1 grid size-4 place-items-center rounded-full ${on ? "bg-red text-chalk" : "bg-chalk text-bg"}`}>
+                <IconCheck size={10} />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <div ref={root} className="px-5" style={{ paddingTop: "calc(var(--safe-top) + 14px)" }}>
       {programSwitch}
@@ -175,6 +213,8 @@ export function TodayScreen({
           {daysToMeet != null && daysToMeet >= 0 && <span className="text-chalk-3"> · {daysToMeet}d to meet</span>}
         </span>
       </div>
+
+      {powerlifting && weekStrip}
 
       {/* hero */}
       <header className="mt-3">
@@ -202,45 +242,16 @@ export function TodayScreen({
         </div>
       </section>}
 
-      {/* week strip */}
-      <nav aria-label="Training week" className="mt-5 grid grid-cols-7 gap-1.5">
-        {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
-          const v = views.find((x) => x.programDay.dayOfWeek === dow)!;
-          const d = v.date;
-          const on = d === selected;
-          const isT = d === today;
-          const trained = v.slots.some((s) => Object.keys(logs[k(d, s.exercise.id)] ?? {}).length > 0);
-          const rest = v.programDay.split === "Rest";
-          return (
-            <button
-              key={dow}
-              onClick={() => {
-                setOpenSlot(null);
-                setSelected(d);
-              }}
-              aria-pressed={on}
-              aria-label={`${DAY_NAMES[dow]}: ${rest ? "rest" : v.programDay.split}`}
-              className={`press relative flex h-[62px] flex-col items-center justify-center rounded-2xl ${
-                on ? "bg-chalk text-bg" : isT ? "bg-surface-3 text-chalk" : "bg-surface text-chalk-2"
-              }`}
-            >
-              <span className={`text-[11px] font-bold ${on ? "text-bg/60" : "text-chalk-3"}`}>{SPLIT_LETTER[dow]}</span>
-              <span className="font-display text-[13.5px] leading-tight font-bold tracking-tight uppercase">{rest ? "Rest" : v.programDay.split === "Strength" ? "S+B" : v.programDay.split}</span>
-              {isT && !on && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-red" />}
-              {trained && (
-                <span className={`absolute -top-1 -right-1 grid size-4 place-items-center rounded-full ${on ? "bg-red text-chalk" : "bg-chalk text-bg"}`}>
-                  <IconCheck size={10} />
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {!powerlifting && weekStrip}
 
       {!isToday && byDate.has(today) && (
         <button onClick={() => { setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
           Viewing {DAY_NAMES[dowOf(selected)]} · back to today
         </button>
+      )}
+
+      {previewOnly && !isRest && (
+        <p className="mt-3 text-[13px] text-chalk-2">Preview · logging opens {shortDate(viewDate)}</p>
       )}
 
       {isRest ? (
