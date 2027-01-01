@@ -17,6 +17,7 @@
   --red-press: #b91d25;
   --red-ink: #ff5a52;
   --red-wash: rgb(224 38 47 / 0.14);
+  --accent-glow: rgb(224 38 47 / 0.35);
   --amber: #f2b632;
   --amber-wash: rgb(242 182 50 / 0.12);
   --green: #3fb36b;
@@ -46,6 +47,14 @@
   --color-green: var(--green);
   --font-sans: var(--font-body);
   --font-display: var(--font-display);
+}
+
+[data-program="powerlifting"] {
+  --red: #0e7490;
+  --red-press: #155e75;
+  --red-ink: #67e8f9;
+  --red-wash: rgb(34 211 238 / 0.14);
+  --accent-glow: rgb(34 211 238 / 0.2);
 }
 
 html {

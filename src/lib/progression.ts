@@ -137,9 +137,11 @@ export const PLATES = [
   { kg: 2.5, color: "#1c1d1f", h: 0.52, w: 4 },
 ] as const;
 
-export function platesPerSide(total: number, bar = 20) {
+const SMALL_PLATE = { kg: 1.25, color: "#adb5bd", h: 0.44, w: 3 } as const;
+
+export function platesPerSide(total: number, bar = 20, smallPlates = false) {
   let rem = (total - bar) / 2;
-  const out: (typeof PLATES)[number][] = [];
+  const out: ((typeof PLATES)[number] | typeof SMALL_PLATE)[] = [];
   if (rem <= 0) return out;
   for (const p of PLATES) {
     while (rem >= p.kg - 1e-6 && out.length < 12) {
@@ -147,5 +149,6 @@ export function platesPerSide(total: number, bar = 20) {
       rem -= p.kg;
     }
   }
+  if (smallPlates && rem >= SMALL_PLATE.kg - 1e-6 && out.length < 12) out.push(SMALL_PLATE);
   return out;
 }

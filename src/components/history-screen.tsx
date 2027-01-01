@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import type { LiftPR } from "@/lib/views";
+import type { getSessions, LiftPR } from "@/lib/views";
 import { TrendChart } from "./trend-chart";
 import { LiftDemo } from "./lift-demo";
 import { IconTrophy, IconChevronDown } from "./icons";
@@ -12,20 +12,15 @@ import { fmtKg } from "./exercise-sheet";
 
 gsap.registerPlugin(useGSAP);
 
-type Session = {
-  date: string;
-  split: string;
-  focus: string;
-  volume: number;
-  exercises: { exerciseId: number; name: string; isMainLift: boolean; addedWeight: boolean; sets: { setNumber: number; weightKg: number; reps: number; isTopSet: boolean }[] }[];
-};
+type Session = ReturnType<typeof getSessions>[number];
+const sessionKey = (session: Session) => `${session.date}:${session.programDayId}`;
 
 const SHORT: Record<string, string> = { squat: "Squat", "bench-press": "Bench", deadlift: "Deadlift", "pendlay-row": "Pendlay Row" };
 const PATTERN: Record<string, string> = { squat: "squat", "bench-press": "bench", deadlift: "deadlift", "pendlay-row": "pendlay-row" };
 
 export function HistoryScreen({ prs, sessions }: { prs: LiftPR[]; sessions: Session[] }) {
   const [sel, setSel] = useState(prs.find((p) => p.series.length)?.slug ?? prs[0]?.slug);
-  const [open, setOpen] = useState<string | null>(sessions[0] ? sessions[0].date + sessions[0].split : null);
+  const [open, setOpen] = useState<string | null>(sessions[0] ? sessionKey(sessions[0]) : null);
   const root = useRef<HTMLDivElement>(null);
   const lift = prs.find((p) => p.slug === sel);
   const total = prs.filter((p) => p.slug !== "pendlay-row").reduce((s, p) => s + (p.best?.e1rm ?? 0), 0);
@@ -114,7 +109,7 @@ export function HistoryScreen({ prs, sessions }: { prs: LiftPR[]; sessions: Sess
       {sessions.length === 0 && <p className="mt-2 text-[14px] text-chalk-3">Log your first set and it shows up here.</p>}
       <ul className="mt-2 space-y-2">
         {sessions.map((s) => {
-          const id = s.date + s.split;
+          const id = sessionKey(s);
           const isOpen = open === id;
           const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0);
           return (

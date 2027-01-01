@@ -13,6 +13,7 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 import type { ExerciseSlot } from "@/lib/program-data";
+import type { PowerliftingSettings, Program } from "@/lib/powerlifting";
 
 export const exercises = pgTable(
   "exercises",
@@ -35,6 +36,7 @@ export const programDays = pgTable(
   "program_days",
   {
     id: serial("id").primaryKey(),
+    program: text("program").$type<Program>().notNull().default("powerbuilding"),
     dayOfWeek: smallint("day_of_week").notNull(), // 0 Sun … 6 Sat
     name: text("name").notNull(),
     split: text("split").notNull(), // Push | Pull | Legs | Upper | Lower | Rest
@@ -43,7 +45,7 @@ export const programDays = pgTable(
     /** ordered exercise slots with prescribed sets/reps/rest */
     slots: jsonb("slots").$type<ExerciseSlot[]>().notNull(),
   },
-  (t) => [uniqueIndex("program_days_dow_idx").on(t.dayOfWeek)],
+  (t) => [uniqueIndex("program_days_program_dow_idx").on(t.program, t.dayOfWeek)],
 );
 
 export const setLogs = pgTable(
@@ -95,6 +97,8 @@ export const abCycleState = pgTable("ab_cycle_state", {
 export const appSettings = pgTable("app_settings", {
   id: smallint("id").primaryKey().default(1),
   programStart: date("program_start").notNull(),
+  activeProgram: text("active_program").$type<Program>().notNull().default("powerbuilding"),
+  powerlifting: jsonb("powerlifting").$type<PowerliftingSettings>(),
   meetDate: date("meet_date"),
   timezone: text("timezone").notNull().default("Asia/Beirut"),
   /** deloads taken by hand: [{ from, to }] (YYYY-MM-DD, inclusive) */

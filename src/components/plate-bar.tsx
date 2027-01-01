@@ -9,8 +9,8 @@ import { platesPerSide } from "@/lib/progression";
  * What to load on each side of a 20 kg bar, drawn like the real thing:
  * sleeve, collar, then plates by competition colour. New plates slide on along the sleeve.
  */
-export function PlateBar({ weight, bar = 20 }: { weight: number; bar?: number }) {
-  const plates = platesPerSide(weight, bar);
+export function PlateBar({ weight, bar = 20, smallPlates = false }: { weight: number; bar?: number; smallPlates?: boolean }) {
+  const plates = platesPerSide(weight, bar, smallPlates);
   const ref = useRef<HTMLDivElement>(null);
   const prev = useRef<number>(plates.length);
   const H = 64;

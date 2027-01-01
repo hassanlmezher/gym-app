@@ -29,6 +29,13 @@
       "when": 1796198983507,
       "tag": "0003_manual_deloads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798811456211,
+      "tag": "0004_powerlifting_program",
+      "breakpoints": true
     }
   ]
 }

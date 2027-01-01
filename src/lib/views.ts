@@ -8,6 +8,7 @@ import { RULES, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, suggest, type Suggestion, weightGrid } from "./progression";
 import { deloadMemo, deloadOn, type DeloadRange, type DeloadSettings } from "./deload";
+import { powerliftingDeload, powerliftingSession, powerliftingWeek, type PowerliftingSettings, type Program } from "./powerlifting";
 
 export interface SetRow {
   programDayId: number;
@@ -24,7 +25,13 @@ export interface Snapshot {
   setLogs: SetRow[];
   bodyweight: { date: string; weightKg: number }[];
   ab: AbRow;
-  settings: { programStart: string; meetDate: string | null; deloads?: DeloadRange[] | null } | null;
+  settings: {
+    programStart: string;
+    meetDate: string | null;
+    deloads?: DeloadRange[] | null;
+    activeProgram?: Program;
+    powerlifting?: PowerliftingSettings | null;
+  } | null;
 }
 
 export function programWeek(start: string | null | undefined, today: string) {
@@ -52,6 +59,7 @@ export interface SlotView {
   /** sets dropped this week because of deload */
   droppedSets: number;
   suggestion: Suggestion;
+  planned?: boolean;
   logged: { setNumber: number; weightKg: number; reps: number }[];
   /** what was actually done the last time this lift came up on this program day */
   previous: { date: string; sets: { setNumber: number; weightKg: number; reps: number }[] } | null;
@@ -142,12 +150,61 @@ export function getDayViews(snap: Snapshot, dates: string[]): DayView[] {
   if (!dates.length) return [];
   const sorted = [...dates].sort();
   const since = addDays(sorted[0], -120); // ~16 weeks is plenty for the progression rule
-  const hist = snap.setLogs.filter((h) => h.date >= since && h.date <= sorted[sorted.length - 1]).sort(byDateThenSet);
+  const days = snap.programDays.filter((d) => d.program !== "powerlifting");
+  const dayIds = new Set(days.map((d) => d.id));
+  const hist = snap.setLogs.filter((h) => dayIds.has(h.programDayId) && h.date >= since && h.date <= sorted[sorted.length - 1]).sort(byDateThenSet);
   const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
   const isDeload = deloadMemo(snap.settings);
   return dates.flatMap((date) => {
-    const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
-    return day ? [buildDayView(snap.programDays, date, day, bySlug, hist, snap.settings, isDeload)] : [];
+    const day = days.find((d) => d.dayOfWeek === dowOf(date));
+    return day ? [buildDayView(days, date, day, bySlug, hist, snap.settings, isDeload)] : [];
+  });
+}
+
+export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: PowerliftingSettings): DayView[] {
+  const days = new Map(snap.programDays.filter((d) => d.program === "powerlifting").map((d) => [d.dayOfWeek, d]));
+  const bySlug = new Map(snap.exercises.map((e) => [e.slug, e]));
+  const logs = [...snap.setLogs].sort(byDateThenSet);
+  return dates.map((date) => {
+    const dow = dowOf(date);
+    const day = days.get(dow);
+    const week = powerliftingWeek(plan.start, date);
+    const deload = powerliftingDeload(week);
+    const session = powerliftingSession(week, dow, plan.meetDay);
+    const slots = session.slots.flatMap((slot, slotIndex): SlotView[] => {
+      const exercise = bySlug.get(slot.exercise);
+      if (!exercise || !day) return [];
+      const mine = logs.filter((row) => row.programDayId === day.id && row.exerciseId === exercise.id);
+      const last = mine.find((row) => row.date < date && !powerliftingDeload(powerliftingWeek(plan.start, row.date)));
+      const previous = last ? { date: last.date, sets: mine.filter((row) => row.date === last.date) } : null;
+      const max = plan.maxes[slot.exercise as keyof typeof plan.maxes];
+      const weights = slot.sets.map((set, i) => {
+        if (set.percent !== undefined && max) return Math.max(20, Math.round((max * set.percent) / 250) * 2.5);
+        const previousWeight = previous?.sets.find((row) => row.setNumber === i + 1)?.weightKg ?? previous?.sets[0]?.weightKg;
+        const base = previousWeight ?? (slot.exercise === "lat-pulldown" ? 75 : null);
+        return base != null && deload ? Math.max(2.5, Math.round(base * 0.8 / 2.5) * 2.5) : base;
+      });
+      return [{
+        slotIndex,
+        exercise: { ...exercise, name: slot.name ?? exercise.name, notes: slot.note ?? exercise.notes },
+        sets: slot.sets,
+        droppedSets: 0,
+        suggestion: { weights, reason: "first" },
+        planned: true,
+        logged: mine.filter((row) => row.date === date),
+        previous,
+      }];
+    });
+    const defaultFocus = day?.focus ?? "Workout";
+    return {
+      date, week, deload, slots,
+      programDay: {
+        id: day?.id ?? 0, dayOfWeek: dow, name: day?.name ?? "",
+        split: slots.length ? (week === 52 ? (session.focus === "Meet or mock meet" ? "Meet" : "Primer") : day!.split) : "Rest",
+        focus: session.focus ?? defaultFocus,
+        note: session.note ?? day?.note ?? null,
+      },
+    };
   });
 }
 
@@ -160,7 +217,7 @@ const COUNTED_DAYS = 114;
 
 /** A training day counts when every prescribed set is logged; a rest day counts by being rested. */
 function dayComplete(snap: Snapshot, date: string) {
-  const day = snap.programDays.find((d) => d.dayOfWeek === dowOf(date));
+  const day = snap.programDays.find((d) => d.program !== "powerlifting" && d.dayOfWeek === dowOf(date));
   if (!day) return false;
   const deload = deloadOn(snap.settings, date);
   return day.slots.every((slot) => {
@@ -196,12 +253,12 @@ export function getBodyweight(snap: Snapshot, limit = 400) {
 
 /* ───────── history + PRs ───────── */
 
-export function getSessions(snap: Snapshot, limit = 60) {
+export function getSessions(snap: Snapshot, limit = 60, program?: Program) {
   const days = new Map(snap.programDays.map((d) => [d.id, d]));
   const exs = new Map(snap.exercises.map((e) => [e.id, e]));
   const since = addDays(new Date().toISOString().slice(0, 10), -limit * 3);
   const rows = snap.setLogs
-    .filter((r) => r.date >= since && days.has(r.programDayId) && exs.has(r.exerciseId))
+    .filter((r) => r.date >= since && days.has(r.programDayId) && exs.has(r.exerciseId) && (!program || (days.get(r.programDayId)?.program ?? "powerbuilding") === program))
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.exerciseId - b.exerciseId || a.setNumber - b.setNumber))
     .map((r) => {
       const d = days.get(r.programDayId)!;
@@ -210,11 +267,11 @@ export function getSessions(snap: Snapshot, limit = 60) {
     });
 
   type Ex = { exerciseId: number; name: string; isMainLift: boolean; addedWeight: boolean; sets: { setNumber: number; weightKg: number; reps: number; isTopSet: boolean }[] };
-  const sessions: { date: string; split: string; focus: string; volume: number; exercises: Ex[] }[] = [];
+  const sessions: { date: string; programDayId: number; split: string; focus: string; volume: number; exercises: Ex[] }[] = [];
   for (const r of rows) {
-    let s = sessions.find((x) => x.date === r.date && x.split === r.split);
+    let s = sessions.find((x) => x.date === r.date && x.programDayId === r.programDayId);
     if (!s) {
-      s = { date: r.date, split: r.split, focus: r.focus, volume: 0, exercises: [] };
+      s = { date: r.date, programDayId: r.programDayId, split: r.split, focus: r.focus, volume: 0, exercises: [] };
       sessions.push(s);
     }
     let e = s.exercises.find((x) => x.exerciseId === r.exerciseId);
@@ -238,9 +295,10 @@ export interface LiftPR {
   series: { date: string; e1rm: number; weightKg: number; reps: number }[];
 }
 
-export function getPRs(snap: Snapshot): LiftPR[] {
-  const mains = snap.exercises.filter((e) => e.isMainLift);
-  const rows = [...snap.setLogs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+export function getPRs(snap: Snapshot, program?: Program): LiftPR[] {
+  const mains = snap.exercises.filter((e) => e.isMainLift && !(program === "powerlifting" && e.slug === "pendlay-row"));
+  const dayIds = new Set(snap.programDays.filter((d) => !program || (d.program ?? "powerbuilding") === program).map((d) => d.id));
+  const rows = snap.setLogs.filter((row) => dayIds.has(row.programDayId)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const order = ["squat", "bench-press", "deadlift", "pendlay-row"];
   return mains

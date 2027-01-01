@@ -47,9 +47,9 @@ async function main() {
   for (const d of PROGRAM_DAYS) {
     await db
       .insert(schema.programDays)
-      .values({ dayOfWeek: d.dayOfWeek, name: d.name, split: d.split, focus: d.focus, note: d.note ?? null, slots: d.slots })
+      .values({ program: "powerbuilding", dayOfWeek: d.dayOfWeek, name: d.name, split: d.split, focus: d.focus, note: d.note ?? null, slots: d.slots })
       .onConflictDoUpdate({
-        target: schema.programDays.dayOfWeek,
+        target: [schema.programDays.program, schema.programDays.dayOfWeek],
         set: {
           name: sql`excluded.name`,
           split: sql`excluded.split`,

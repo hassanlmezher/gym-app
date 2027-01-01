@@ -152,16 +152,19 @@ function Connectivity() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { data } = useLocalState();
   return (
-    <ToastProvider>
-      <RestTimerProvider>
-        <Connectivity />
-        <div className="mx-auto min-h-dvh max-w-[480px]" style={{ paddingBottom: "calc(var(--tabbar-h) + var(--safe-bottom) + 84px)" }}>
-          {children}
-        </div>
-        <RestPill />
-        <TabBar />
-      </RestTimerProvider>
-    </ToastProvider>
+    <div data-program={data?.settings?.activeProgram ?? "powerbuilding"}>
+      <ToastProvider>
+        <RestTimerProvider>
+          <Connectivity />
+          <div className="mx-auto min-h-dvh max-w-[480px]" style={{ paddingBottom: "calc(var(--tabbar-h) + var(--safe-bottom) + 84px)" }}>
+            {children}
+          </div>
+          <RestPill />
+          <TabBar />
+        </RestTimerProvider>
+      </ToastProvider>
+    </div>
   );
 }

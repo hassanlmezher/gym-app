@@ -36,7 +36,10 @@ export async function GET() {
     setLogs: sets,
     bodyweight,
     ab: ab ?? { pointer: "A", lastCompletedDate: null, lastCompletedKey: null },
-    settings: settings ? { programStart: settings.programStart, meetDate: settings.meetDate, deloads: settings.deloads } : null,
+    settings: settings ? {
+      programStart: settings.programStart, meetDate: settings.meetDate, deloads: settings.deloads,
+      activeProgram: settings.activeProgram, powerlifting: settings.powerlifting,
+    } : null,
   };
   return NextResponse.json({ ok: true, snapshot }, { headers: { "cache-control": "no-store" } });
 }

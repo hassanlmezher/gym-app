@@ -56,10 +56,13 @@ export interface SetPrescription {
   repMin: number;
   repMax: number;
   restSec: number;
+  percent?: number;
+  rpe?: number;
 }
 
 export interface ExerciseSlot {
   exercise: string; // slug
+  name?: string;
   note?: string;
   sets: SetPrescription[];
 }

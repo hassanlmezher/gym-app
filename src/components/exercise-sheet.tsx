@@ -85,6 +85,7 @@ export function ExerciseSheet({
   onClose,
   nextName,
   onNext,
+  readOnly = false,
 }: {
   slot: SlotView;
   logged: LoggedMap;
@@ -93,10 +94,12 @@ export function ExerciseSheet({
   onClose: () => void;
   nextName?: string;
   onNext?: () => void;
+  readOnly?: boolean;
 }) {
   const { exercise: ex, sets, suggestion } = slot;
   const barbell = BARBELL.has(ex.pattern);
-  const grid = weightGrid(ex);
+  const smallPlates = !!slot.planned && barbell;
+  const grid = smallPlates ? { step: 2.5, min: 20 } : weightGrid(ex);
   const { step } = grid;
   const firstOpen = sets.findIndex((_, i) => !logged[i + 1]);
   const [active, setActive] = useState(firstOpen === -1 ? sets.length - 1 : firstOpen);
@@ -109,15 +112,15 @@ export function ExerciseSheet({
   const lastTime = (i: number) => slot.previous?.sets.find((p) => p.setNumber === i + 1);
   const deloadWeight = (i: number) => (suggestion.reason === "deload" ? suggestion.weights[i] : null);
   const startWeight = (i: number) =>
-    logged[i + 1]?.weightKg ?? deloadWeight(i) ?? lastTime(i)?.weightKg ?? suggestion.weights[i] ?? snap(firstTime, grid);
-  const startReps = (i: number) => logged[i + 1]?.reps ?? lastTime(i)?.reps ?? sets[i].repMax;
+    logged[i + 1]?.weightKg ?? (slot.planned ? suggestion.weights[i] : deloadWeight(i) ?? lastTime(i)?.weightKg ?? suggestion.weights[i]) ?? snap(firstTime, grid);
+  const startReps = (i: number) => logged[i + 1]?.reps ?? (slot.planned ? sets[i].repMin : lastTime(i)?.reps ?? sets[i].repMax);
   const [weights, setWeights] = useState(() => sets.map((_, i) => startWeight(i)));
   const [reps, setReps] = useState(() => sets.map((_, i) => startReps(i)));
   const [editing, setEditing] = useState(false);
 
   // When the top set gets logged at a new weight, carry back-off weights along with it.
   const carryBackoff = (w: number) => {
-    if (sets[0]?.kind !== "top" || w === lastTime(0)?.weightKg) return;
+    if (slot.planned || sets[0]?.kind !== "top" || w === lastTime(0)?.weightKg) return;
     setWeights((ws) => ws.map((x, i) => (i > 0 && !logged[i + 1] && sets[i].kind === "backoff" ? snap(w * RULES.backoffFactor, grid) : x)));
   };
 
@@ -315,6 +318,10 @@ export function ExerciseSheet({
                   <span className="font-display text-[17px] leading-tight font-bold tnum">
                     {repRange(s)} <span className="text-[12px] font-semibold text-chalk-3">reps</span>
                   </span>
+                  {s.rpe !== undefined && <span className="text-[12px] font-semibold text-red-ink">RPE ≤ {s.rpe}</span>}
+                  {slot.planned && suggestion.weights[i] != null && (
+                    <span className="text-[12px] text-chalk-2">{fmtKg(suggestion.weights[i]!)} kg{s.percent !== undefined ? ` · ${s.percent}%` : ""}</span>
+                  )}
                   {l && (
                     <span className="mt-1 text-[12px] leading-tight font-bold whitespace-nowrap text-chalk tnum">
                       Did {fmtKg(l.weightKg)}×{l.reps}
@@ -383,7 +390,7 @@ export function ExerciseSheet({
             {reasonText && <p className="mt-1 text-center text-[13px] text-chalk-2">{reasonText}</p>}
             {barbell && (
               <div className="mt-3 rounded-2xl bg-bg px-3 py-1.5">
-                <PlateBar weight={w} />
+                <PlateBar weight={w} smallPlates={smallPlates} />
               </div>
             )}
           </section>
@@ -410,7 +417,7 @@ export function ExerciseSheet({
               </div>
             </div>
             <p className="mt-2 text-center text-[12px] text-chalk-3">
-              Rest {fmtClock(prescription.restSec)} after this set · stop 1 rep short
+              Rest {fmtClock(prescription.restSec)} after this set · {prescription.rpe === undefined ? "stop 1 rep short" : `cap at RPE ${prescription.rpe}`}
             </p>
           </section>
           <div className="h-4" />
@@ -418,7 +425,7 @@ export function ExerciseSheet({
 
         {/* action bar — thumb zone */}
         <div className="shrink-0 border-t border-line/60 bg-surface px-4 pt-3" style={{ paddingBottom: "calc(var(--safe-bottom) + 12px)" }}>
-          {allDone && onNext && nextName && logged[active + 1]?.weightKg === w && logged[active + 1]?.reps === r ? (
+          {readOnly ? <p className="py-3 text-center text-[14px] text-chalk-2">Preview · logging opens on the session date</p> : allDone && onNext && nextName && logged[active + 1]?.weightKg === w && logged[active + 1]?.reps === r ? (
             <div className="flex gap-2">
               <button onClick={undo} aria-label="Undo this set" className="press grid h-16 w-16 place-items-center rounded-2xl bg-surface-3 text-chalk-2">
                 <IconUndo size={24} />
@@ -440,10 +447,10 @@ export function ExerciseSheet({
                   <IconUndo size={24} />
                 </button>
               )}
-              <ClickSpark ref={spark} sparkColor={["#f1ebdf", "#e0262f", "#ff5a52"]} sparkCount={14} sparkRadius={46} sparkSize={12} duration={520} className="flex-1">
+              <ClickSpark ref={spark} sparkColor={slot.planned ? ["#f1ebdf", "#22d3ee", "#67e8f9"] : ["#f1ebdf", "#e0262f", "#ff5a52"]} sparkCount={14} sparkRadius={46} sparkSize={12} duration={520} className="flex-1">
                 <button
                   onClick={log}
-                  className="log-btn press flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-red font-display text-[22px] font-extrabold tracking-wide text-chalk uppercase shadow-[0_8px_24px_rgb(224_38_47/0.35)] active:bg-red-press"
+                  className="log-btn press flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-red font-display text-[22px] font-extrabold tracking-wide text-chalk uppercase shadow-[0_8px_24px_var(--accent-glow)] active:bg-red-press"
                 >
                   {isLogged ? "Update" : "Log"} set {active + 1}
                   <span className="font-semibold text-chalk/70 tnum normal-case">

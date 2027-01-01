@@ -30,6 +30,8 @@ export function SettingsScreen({
   manualDeload,
   deloads,
   nextDeload,
+  programSwitch,
+  powerliftingSettings,
 }: {
   programStart: string;
   meetDate: string | null;
@@ -39,6 +41,8 @@ export function SettingsScreen({
   manualDeload: DeloadRange | null;
   deloads: DeloadRange[];
   nextDeload: string | null;
+  programSwitch: React.ReactNode;
+  powerliftingSettings?: React.ReactNode;
 }) {
   const toast = useToast();
   const [start, setStart] = useState(programStart);
@@ -72,7 +76,9 @@ export function SettingsScreen({
     <div className="px-5" style={{ paddingTop: "calc(var(--safe-top) + 14px)" }}>
       <div className="text-[12px] font-bold tracking-[0.14em] text-chalk-2 uppercase">Settings</div>
       <h1 className="mt-3 font-display text-[64px] leading-[0.85] font-extrabold tracking-[-0.02em] uppercase italic">Program</h1>
+      <div className="mt-5">{programSwitch}</div>
 
+      {powerliftingSettings ?? <>
       <section className="mt-5 divide-y divide-line/60 overflow-hidden rounded-3xl bg-surface">
         <Row label="Program start" hint={`Week ${week}`}>
           <input
@@ -128,6 +134,7 @@ export function SettingsScreen({
         </ul>
       </section>
 
+      </>}
       <DataSection />
 
       {!standalone && (
@@ -157,7 +164,7 @@ export function SettingsScreen({
       </section>
       <div className="mt-6 flex flex-col items-center gap-1.5">
         <Logo size={26} />
-        <p className="text-[12px] text-chalk-3">Beast Powerlifting Program</p>
+        <p className="text-[12px] text-chalk-3">{powerliftingSettings ? "52-week powerlifting" : "Powerbuilding"}</p>
       </div>
     </div>
   );

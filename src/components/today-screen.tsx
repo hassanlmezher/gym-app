@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import type { DayView, SlotView, getStreak } from "@/lib/views";
 import { repRange } from "@/lib/program-data";
-import { DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
+import { addDays, DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
 import { LiftDemo } from "./lift-demo";
@@ -31,24 +31,32 @@ export function TodayScreen({
   views,
   streak,
   meetDate,
+  programSwitch,
+  powerlifting = false,
+  planOverview,
+  backToToday,
 }: {
   today: string;
   views: DayView[];
-  streak: ReturnType<typeof getStreak>;
+  streak?: ReturnType<typeof getStreak>;
   meetDate: string | null;
+  programSwitch: React.ReactNode;
+  powerlifting?: boolean;
+  planOverview?: React.ReactNode;
+  backToToday?: () => void;
 }) {
   const toast = useToast();
 
   const byDate = useMemo(() => new Map(views.map((v) => [v.date, v])), [views]);
-  const fallbackFor = (d: string) => views.find((v) => v.programDay.dayOfWeek === dowOf(d));
-  const [selected, setSelected] = useState(today);
+  const initialDate = byDate.has(today) ? today : views[0].date;
+  const [selected, setSelected] = useState(initialDate);
   const [prevToday, setPrevToday] = useState(today);
   if (prevToday !== today) {
     setPrevToday(today);
-    setSelected(today);
+    setSelected(initialDate);
   }
-  const view = byDate.get(selected) ?? fallbackFor(selected)!;
-  const viewDate = byDate.has(selected) ? selected : view.date;
+  const view = byDate.get(selected) ?? byDate.get(initialDate)!;
+  const viewDate = view.date;
 
   // Local optimistic copies, re-seeded whenever the on-device data changes.
   const [logs, setLogs] = useState<LogState>(() => seedLogs(views));
@@ -66,7 +74,8 @@ export function TodayScreen({
   const doneSets = view.slots.reduce((s, x) => s + Object.keys(logs[k(viewDate, x.exercise.id)] ?? {}).filter((n) => Number(n) <= x.sets.length).length, 0);
   const mins = Math.round(view.slots.reduce((s, x) => s + x.sets.reduce((a, p) => a + p.restSec + 45, 0), 0) / 60);
   const daysToMeet = meetDate ? daysBetween(today, meetDate) : null;
-  const tomorrow = views.find((v) => v.programDay.dayOfWeek === (dowOf(selected) + 1) % 7);
+  const tomorrow = byDate.get(addDays(viewDate, 1));
+  const previewOnly = powerlifting && viewDate > today;
 
   /* ── motion: title + list stagger whenever the shown day changes ── */
   const root = useRef<HTMLDivElement>(null);
@@ -151,6 +160,7 @@ export function TodayScreen({
 
   return (
     <div ref={root} className="px-5" style={{ paddingTop: "calc(var(--safe-top) + 14px)" }}>
+      {programSwitch}
       {/* top line */}
       <div className="flex items-center justify-between text-[12px] font-bold tracking-[0.14em] text-chalk-2 uppercase">
         <span className="flex items-center gap-2">
@@ -167,7 +177,7 @@ export function TodayScreen({
 
       {/* hero */}
       <header className="mt-3">
-        <h1 className="overflow-hidden font-display text-[92px] leading-[0.82] font-extrabold tracking-[-0.025em] uppercase italic">
+        <h1 className={`overflow-hidden font-display leading-[0.82] font-extrabold tracking-[-0.025em] uppercase italic ${powerlifting ? "text-[clamp(58px,17vw,86px)]" : "text-[92px]"}`}>
           <span className="hero-word inline-block pr-2">{isRest ? "Rest" : view.programDay.split}</span>
         </h1>
         <p className="hero-sub mt-2 font-display text-[22px] font-semibold text-chalk-2 uppercase">
@@ -175,7 +185,8 @@ export function TodayScreen({
         </p>
       </header>
 
-      <section aria-label="Streak" className="mt-4 rounded-3xl bg-surface px-4 py-3">
+      {planOverview}
+      {streak && <section aria-label="Streak" className="mt-4 rounded-3xl bg-surface px-4 py-3">
         <div className="flex items-center justify-between text-[11px] font-bold tracking-[0.14em] text-chalk-3 uppercase">
           <span>Streak · since {shortDate(streak.since)} {streak.since.slice(0, 4)}</span>
           <span className={streak.todayDone ? "text-red-ink" : ""}>{streak.todayDone ? "Today counted" : "Finish today +1"}</span>
@@ -188,10 +199,10 @@ export function TodayScreen({
             </span>
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* week strip */}
-      <nav aria-label="This week" className="mt-5 grid grid-cols-7 gap-1.5">
+      <nav aria-label="Training week" className="mt-5 grid grid-cols-7 gap-1.5">
         {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
           const v = views.find((x) => x.programDay.dayOfWeek === dow)!;
           const d = v.date;
@@ -203,6 +214,7 @@ export function TodayScreen({
             <button
               key={dow}
               onClick={() => {
+                setOpenSlot(null);
                 setSelected(d);
               }}
               aria-pressed={on}
@@ -212,7 +224,7 @@ export function TodayScreen({
               }`}
             >
               <span className={`text-[11px] font-bold ${on ? "text-bg/60" : "text-chalk-3"}`}>{SPLIT_LETTER[dow]}</span>
-              <span className="font-display text-[13.5px] leading-tight font-bold tracking-tight uppercase">{rest ? "Rest" : v.programDay.split}</span>
+              <span className="font-display text-[13.5px] leading-tight font-bold tracking-tight uppercase">{rest ? "Rest" : v.programDay.split === "Strength" ? "S+B" : v.programDay.split}</span>
               {isT && !on && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-red" />}
               {trained && (
                 <span className={`absolute -top-1 -right-1 grid size-4 place-items-center rounded-full ${on ? "bg-red text-chalk" : "bg-chalk text-bg"}`}>
@@ -224,8 +236,8 @@ export function TodayScreen({
         })}
       </nav>
 
-      {!isToday && (
-        <button onClick={() => { setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
+      {!isToday && (byDate.has(today) || backToToday) && (
+        <button onClick={() => { if (backToToday) backToToday(); else setSelected(today); }} className="press mt-3 w-full rounded-xl bg-surface py-2.5 text-[13px] font-semibold text-chalk-2">
           Viewing {DAY_NAMES[dowOf(selected)]} · back to today
         </button>
       )}
@@ -262,7 +274,7 @@ export function TodayScreen({
               const complete = n >= s.sets.length;
               const top =
                 l[1]?.weightKg ??
-                (s.suggestion.reason === "deload" ? s.suggestion.weights[0] : null) ??
+                (s.planned || s.suggestion.reason === "deload" ? s.suggestion.weights[0] : null) ??
                 s.previous?.sets.find((p) => p.setNumber === 1)?.weightKg ??
                 s.suggestion.weights[0];
               const unit = s.exercise.addedWeight ? "+kg" : "kg";
@@ -279,7 +291,7 @@ export function TodayScreen({
                     <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
                       <div>
                         <div className={`text-[17px] leading-tight font-semibold ${complete ? "text-chalk-2" : ""}`}>{s.exercise.name}</div>
-                        <div className="mt-0.5 text-[13px] text-chalk-3">{describeSets(s)}</div>
+                        <div className={`mt-0.5 text-[13px] ${s.planned ? "text-chalk-2" : "text-chalk-3"}`}>{describeSets(s)}</div>
                         {n > 0 && <SetsLine label="Did" sets={Object.entries(l).map(([num, x]) => ({ setNumber: Number(num), ...x }))} />}
                         {s.previous && <SetsLine label="Last" sets={s.previous.sets} />}
                       </div>
@@ -328,6 +340,7 @@ export function TodayScreen({
         <ExerciseSheet
           key={`${viewDate}-${openSlot}`}
           slot={slot}
+          readOnly={previewOnly}
           logged={logs[k(viewDate, slot.exercise.id)] ?? {}}
           onLog={(n, w, r) => void logSet(slot, n, w, r)}
           onUndo={(n) => void undoSet(slot, n)}
@@ -353,6 +366,14 @@ function SetsLine({ label, sets }: { label: string; sets: { setNumber: number; w
 }
 
 function describeSets(s: SlotView) {
+  if (s.planned) {
+    const groups = new Map<string, number>();
+    for (const set of s.sets) {
+      const label = `${repRange(set)} @${set.rpe}${set.percent === undefined ? "" : ` · ${set.percent}%`}`;
+      groups.set(label, (groups.get(label) ?? 0) + 1);
+    }
+    return [...groups].map(([label, count]) => `${count}×${label}`).join(" + ");
+  }
   const top = s.sets.filter((x) => x.kind === "top");
   const back = s.sets.filter((x) => x.kind === "backoff");
   const work = s.sets.filter((x) => x.kind === "work");
