@@ -9,7 +9,7 @@ import { LiftDemo } from "./lift-demo";
 import { BARBELL, snap, weightGrid } from "@/lib/progression";
 import { RULES, repRange } from "@/lib/program-data";
 import { powerliftingEffortCue } from "@/lib/powerlifting";
-import type { TrainingTarget } from "@/lib/powerlifting-progress";
+import { percentOfMax, type TrainingTarget } from "@/lib/powerlifting-progress";
 import { PlateBar } from "./plate-bar";
 import { IconArrowUp, IconCheck, IconChevronDown, IconMinus, IconPlus, IconUndo } from "./icons";
 import { useRest, fmtClock } from "./rest-timer";
@@ -87,7 +87,6 @@ export function ExerciseSheet({
   onClose,
   nextName,
   onNext,
-  readOnly = false,
 }: {
   slot: SlotView;
   logged: LoggedMap;
@@ -96,7 +95,6 @@ export function ExerciseSheet({
   onClose: () => void;
   nextName?: string;
   onNext?: () => void;
-  readOnly?: boolean;
 }) {
   const { exercise: ex, sets, suggestion } = slot;
   const barbell = BARBELL.has(ex.pattern);
@@ -404,6 +402,11 @@ export function ExerciseSheet({
                 <IconPlus size={26} />
               </Stepper>}
             </div>
+            {target && slot.referenceMaxKg && (
+              <p className="mt-1 text-center text-[13px] font-semibold text-red-ink">
+                {fmtKg(target.weightKg)} kg target · {percentOfMax(target.weightKg, slot.referenceMaxKg)}% of your {fmtKg(slot.referenceMaxKg)} kg estimated max
+              </p>
+            )}
             {effort && (
               <div className="mt-2 rounded-xl bg-bg px-3 py-2.5 text-[13px] leading-snug text-chalk-2">
                 <p className="font-semibold text-chalk">{effort}.</p>
@@ -457,7 +460,7 @@ export function ExerciseSheet({
 
         {/* action bar — thumb zone */}
         <div className="shrink-0 border-t border-line/60 bg-surface px-4 pt-3" style={{ paddingBottom: "calc(var(--safe-bottom) + 12px)" }}>
-          {readOnly ? <p className="py-3 text-center text-[14px] text-chalk-2">Preview · logging opens on the session date</p> : target ? (
+          {target ? (
             <div className="flex gap-2">
               {actualMode ? (
                 <>

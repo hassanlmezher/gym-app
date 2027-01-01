@@ -29,16 +29,17 @@ export function defaultPowerlifting(today: string): PowerliftingSettings {
 export function parsePowerlifting(value: unknown): PowerliftingSettings | null {
   if (!value || typeof value !== "object") return null;
   const { start, maxes, meetDay, meetDate } = value as Partial<PowerliftingSettings>;
-  if (!isISODate(start) || !/^20\d{2}-/.test(start) || dowOf(start) !== 1 || addDays(start, 0) !== start) return null;
+  if (!isISODate(start) || !/^20\d{2}-/.test(start) || addDays(start, 0) !== start) return null;
   if (!maxes || !LIFTS.every(({ slug }) => Number.isFinite(maxes[slug]) && maxes[slug] >= 20 && maxes[slug] <= 550)) return null;
   if (meetDay !== 4 && meetDay !== 5 && meetDay !== 6) return null;
   if (meetDate != null && (!isISODate(meetDate) || !/^20\d{2}-/.test(meetDate) || addDays(meetDate, 0) !== meetDate || meetDate < start)) return null;
   return { start, maxes: { ...maxes }, meetDay, meetDate: meetDate ?? null };
 }
 
-export const meetSearchDate = (plan: PowerliftingSettings) => addDays(plan.start, 51 * 7 + plan.meetDay - 84);
+const firstFullWeek = (start: string) => dowOf(start) === 1 ? start : addDays(weekStart(start), 7);
+export const meetSearchDate = (plan: PowerliftingSettings) => addDays(firstFullWeek(plan.start), 51 * 7 + plan.meetDay - 84);
 const trainingWeekFor = (week: number) => week <= 48 ? week : 37 + ((week - 49) % 12);
-const weekOf = (start: string, date: string) => Math.floor(daysBetween(start, date) / 7) + 1;
+const weekOf = (start: string, date: string) => Math.max(1, Math.floor(daysBetween(firstFullWeek(start), date) / 7) + 1);
 const isDeload = (week: number) => week % 4 === 0;
 const phaseFor = (week: number) => ["Build volume", "Build strength", "Heavier strength", "Competition practice"][Math.floor((week - 1) / 12)];
 
@@ -89,11 +90,11 @@ function lift(exercise: Lift, sets: SetPrescription[], name = NAMES[exercise], n
 
 type Accessory = [slug: string, sets: number, repMin: number, repMax: number, rest: number];
 const ACCESSORIES: Record<number, Accessory[]> = {
-  1: [["seated-leg-curl", 3, 8, 12, 90]],
+  1: [["seated-leg-curl", 3, 8, 12, 90], ["leg-press", 2, 8, 10, 120]],
   2: [["machine-row", 3, 8, 12, 120], ["lat-pulldown", 2, 8, 12, 120]],
   4: [["lat-pulldown", 3, 8, 12, 120], ["cable-pushdown", 3, 10, 15, 90]],
-  5: [["seated-leg-curl", 2, 8, 12, 90]],
-  6: [["leg-press", 2, 8, 10, 120], ["machine-row", 2, 8, 12, 120]],
+  5: [["machine-row", 2, 8, 12, 120]],
+  6: [["seated-leg-curl", 2, 8, 12, 90]],
 };
 
 function accessories(day: number, deload: boolean, specific: boolean): ExerciseSlot[] {
@@ -124,15 +125,15 @@ function regularSession(week: number, day: number): ExerciseSlot[] {
     1: () => [primary("squat", block.squat), primary("bench-press", block.bench)],
     2: () => [lift("deadlift", liftSets(weight(block.sumoPractice), 180), "Sumo Technique", "Reset every rep and match your competition stance. Keep every rep fast.")],
     4: () => [lift("bench-press", liftSets(weight(block.benchVolume), 210))],
-    5: () => [primary("deadlift", block.deadlift)],
-    6: () => [lift("squat", liftSets(weight(block.squatVolume), 210)),
+    5: () => [lift("squat", liftSets(weight(block.squatVolume), 210)),
       lift("bench-press", liftSets(weight(block.pausedBench), 180), "Long-Pause Bench", "Pause for two full seconds on the chest. Keep your setup the same as competition bench.")],
+    6: () => [primary("deadlift", block.deadlift)],
   };
   return [...(sessions[day]?.() ?? []), ...accessories(day, deload, week > 36)];
 }
 
 const ATTEMPT_LIFTS = ["squat", "bench-press", "deadlift"] as const;
-type Day = { slots: ExerciseSlot[]; phase: string; focus?: string; note?: string; deload?: boolean };
+type Day = { slots: ExerciseSlot[]; phase: string; split?: string; focus?: string; note?: string; deload?: boolean };
 
 function meetPrep(daysOut: number): Day {
   if (daysOut < 0) return { phase: "Recovery", slots: [], note: "Recover after your meet. Regular training returns eight days after competition." };
@@ -142,7 +143,7 @@ function meetPrep(daysOut: number): Day {
       ...liftSets([1, 1, 95, 9], 360, "top"),
       ...liftSets([1, 1, 100, 9.5], 360, "top"),
     ], NAMES[slug], CUES[slug] + " Treat these as starting bids. Choose each attempt based on how your warm-ups and previous attempts move."));
-    return { phase: "Meet day", focus: "Competition attempts", slots };
+    return { phase: "Meet day", split: "Meet", focus: "Competition attempts", slots };
   }
   const phase = daysOut > 14 ? "Opener practice" : "Taper";
   const easy = (slug: Lift, percent: number) => lift(slug, liftSets([2, 2, percent, 6], 180));
@@ -165,11 +166,13 @@ function meetPrep(daysOut: number): Day {
 
 export function powerliftingDay(plan: PowerliftingSettings, date: string): Day & { week: number } {
   const week = weekOf(plan.start, date);
-  if (week < 1) return { week: 1, phase: "Upcoming", slots: [], note: "Your first workout opens on your start date." };
+  if (date < plan.start) return { week: 1, phase: "Upcoming", slots: [], note: "Your first workout is on your start date." };
   if (plan.meetDate) {
     const daysOut = daysBetween(date, plan.meetDate);
-    if (daysOut >= -7 && daysOut <= 21) return { week, ...meetPrep(daysOut) };
+    if (daysOut >= -7 && daysOut <= 21) return { week, split: daysOut > 14 ? "Peak" : "Taper", ...meetPrep(daysOut) };
   }
   const trainingWeek = trainingWeekFor(week);
-  return { week, phase: phaseFor(trainingWeek), deload: isDeload(trainingWeek), slots: regularSession(trainingWeek, dowOf(date)) };
+  const day = dowOf(date);
+  const weekend = day === 5 ? { split: "Skill", focus: "Light squat and pause bench" } : day === 6 ? { split: "Sumo", focus: "Primary sumo deadlift" } : {};
+  return { week, phase: phaseFor(trainingWeek), deload: isDeload(trainingWeek), slots: regularSession(trainingWeek, day), ...weekend };
 }

@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 import type { DayView, SlotView, getStreak } from "@/lib/views";
 import { repRange } from "@/lib/program-data";
 import { powerliftingEffortCue } from "@/lib/powerlifting";
-import type { TrainingTarget } from "@/lib/powerlifting-progress";
+import { percentOfMax, type TrainingTarget } from "@/lib/powerlifting-progress";
 import { addDays, DAY_NAMES, daysBetween, dowOf, shortDate } from "@/lib/dates";
 import { mutate, ApiError } from "@/lib/client-api";
 import { ExerciseSheet, fmtKg, type LoggedMap } from "./exercise-sheet";
@@ -36,6 +36,7 @@ export function TodayScreen({
   programSwitch,
   powerlifting = false,
   planOverview,
+  initialWorkoutDate = today,
 }: {
   today: string;
   views: DayView[];
@@ -44,11 +45,12 @@ export function TodayScreen({
   programSwitch: React.ReactNode;
   powerlifting?: boolean;
   planOverview?: React.ReactNode;
+  initialWorkoutDate?: string;
 }) {
   const toast = useToast();
 
   const byDate = useMemo(() => new Map(views.map((v) => [v.date, v])), [views]);
-  const initialDate = byDate.has(today) ? today : views[0].date;
+  const initialDate = byDate.has(initialWorkoutDate) ? initialWorkoutDate : views[0].date;
   const [selected, setSelected] = useState(initialDate);
   const [prevToday, setPrevToday] = useState(today);
   if (prevToday !== today) {
@@ -75,7 +77,6 @@ export function TodayScreen({
   const mins = Math.round(view.slots.reduce((s, x) => s + x.sets.reduce((a, p) => a + p.restSec + 45, 0), 0) / 60);
   const daysToMeet = meetDate ? daysBetween(today, meetDate) : null;
   const tomorrow = byDate.get(addDays(viewDate, 1));
-  const previewOnly = powerlifting && viewDate > today;
 
   /* ── motion: title + list stagger whenever the shown day changes ── */
   const root = useRef<HTMLDivElement>(null);
@@ -250,8 +251,8 @@ export function TodayScreen({
         </button>
       )}
 
-      {previewOnly && !isRest && (
-        <p className="mt-3 text-[13px] text-chalk-2">Preview · logging opens {shortDate(viewDate)}</p>
+      {powerlifting && viewDate > today && !isRest && (
+        <p className="mt-3 text-[13px] text-chalk-2">Log sets for {DAY_NAMES[dowOf(viewDate)]}, {shortDate(viewDate)}.</p>
       )}
 
       {isRest ? (
@@ -352,7 +353,6 @@ export function TodayScreen({
         <ExerciseSheet
           key={`${viewDate}-${openSlot}`}
           slot={slot}
-          readOnly={previewOnly}
           logged={logs[k(viewDate, slot.exercise.id)] ?? {}}
           onLog={(n, w, r, target) => void logSet(slot, n, w, r, target)}
           onUndo={(n) => void undoSet(slot, n)}
@@ -383,7 +383,8 @@ function PlannedSets({ slot }: { slot: SlotView }) {
     const target = slot.targets?.[i];
     const weight = target?.weightKg;
     const reps = `${target?.reps ?? repRange(set)} ${(target?.reps ?? set.repMax) === 1 ? "rep" : "reps"}`;
-    const label = weight == null ? reps : `${reps} at ${fmtKg(weight)} kg`;
+    const percent = weight != null && slot.referenceMaxKg ? ` · ${percentOfMax(weight, slot.referenceMaxKg)}% of max` : "";
+    const label = weight == null ? reps : `${reps} at ${fmtKg(weight)} kg${percent}`;
     const key = `${label}:${set.rpe}`;
     const group = groups.get(key);
     if (group) group.count++;

@@ -98,7 +98,7 @@ export function PowerliftingPlanSettings({ plan, today }: { plan: PowerliftingSe
       maxes: Object.fromEntries(LIFTS.map(({ slug }) => [slug, Number(data.get(slug))])),
     });
     if (!next) {
-      toast({ text: "Choose a Monday start, valid starting maxes, and a meet date on or after your start.", tone: "error" });
+      toast({ text: "Choose a start date, valid starting maxes, and a meet date on or after your start.", tone: "error" });
       return;
     }
     setSaving(true);
@@ -116,7 +116,7 @@ export function PowerliftingPlanSettings({ plan, today }: { plan: PowerliftingSe
     <>
       <form onSubmit={save} className="space-y-3 rounded-3xl bg-surface p-4">
         <div className="grid grid-cols-2 gap-2">
-          <label className="min-w-0 text-[13px] font-semibold">Start Monday
+          <label className="min-w-0 text-[13px] font-semibold">Start date
             <input className={input} type="date" name="start" defaultValue={plan.start} required />
           </label>
           <label id="powerlifting-meet" className="min-w-0 scroll-mt-6 text-[13px] font-semibold">Competition date
@@ -155,7 +155,7 @@ function PowerliftingGuide() {
       <summary className="cursor-pointer font-display text-[20px] font-bold uppercase">Training and meet guide</summary>
       <div className="mt-3 space-y-3 text-[14px] leading-snug text-chalk-2">
         <p>Weeks 1–12 build volume. Weeks 13–24 and 25–36 shift toward heavier work. Weeks 37–48 emphasize competition lifts and commands. Every fourth week through 48 cuts sets and load. The last three weeks before your booked meet rehearse openers, taper and finish on the platform.</p>
-        <p>Monday pairs squat and bench. Tuesday is light sumo and back work. Thursday is bench volume. Friday is heavy sumo. Saturday is lighter squat and long-pause bench. Wednesday and Sunday are rest days in the regular blocks.</p>
+        <p>Monday pairs squat and bench. Tuesday is light sumo and back work. Thursday is bench volume. Friday is lighter squat and long-pause bench. Saturday is your main sumo session. Wednesday and Sunday are rest days in the regular blocks.</p>
         <p>Warm up before each main lift. Start with an empty bar for squat and bench and a light pull from normal plate height for sumo. Build with roughly 5 reps at 40%, 3 at 55%, 2 at 65% and singles above that as needed. Skip any warm-up at or above your first work weight.</p>
         <p>The first single is one clean practice rep after warming up. The sets that follow supply most of the work. Reps in the tank are extra reps you could still do with good form. If you finish a set with fewer than the listed number left, lower the next set by 2.5–5%. Stop if you lose position. The app assumes 1.25 kg plates. Round down if your gym only has 2.5 kg plates.</p>
         <p>Tap Did it when you hit the weight and reps at the suggested effort. Use Different result to log lighter or heavier weights, missed reps, or sets that felt too hard. The app lowers targets when sets are too hard and raises your estimated max after two successful heavy sessions for that lift. Deload and meet prep sets stay out of these increases.</p>

@@ -21,6 +21,7 @@ export function parseTrainingTarget(value: unknown): TrainingTarget | null {
 }
 
 export const roundMainLoad = (kg: number) => Math.max(20, roundTo(kg));
+export const percentOfMax = (kg: number, maxKg: number) => Math.round((kg / maxKg) * 100);
 
 export function adjustment(row: Pick<SetRow, "trainingTarget" | "weightKg" | "reps">) {
   const target = row.trainingTarget;

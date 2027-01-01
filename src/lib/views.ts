@@ -228,7 +228,7 @@ export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: Powe
       date, week: session.week, deload: !!session.deload, slots,
       programDay: {
         id: day?.id ?? 0, dayOfWeek: dow, name: day?.name ?? "",
-        split: !slots.length ? "Rest" : session.phase === "Meet day" ? "Meet" : session.phase === "Taper" ? "Taper" : session.phase === "Opener practice" ? "Peak" : day!.split,
+        split: slots.length ? session.split ?? day!.split : "Rest",
         focus: session.focus ?? day?.focus ?? "Workout",
         note: session.note ?? day?.note ?? null,
       },
@@ -291,7 +291,10 @@ export function getSessions(snap: Snapshot, limit = 60, program?: Program) {
     .map((r) => {
       const d = days.get(r.programDayId)!;
       const e = exs.get(r.exerciseId)!;
-      return { ...r, split: d.split, focus: d.focus, exercise: e.name, isMainLift: e.isMainLift, addedWeight: e.addedWeight };
+      const plan = snap.settings?.powerlifting;
+      const workout = d.program === "powerlifting" && plan ? powerliftingDay(plan, r.date) : null;
+      const matching = workout?.slots.some((slot) => slot.exercise === e.slug) ? workout : null;
+      return { ...r, split: matching?.split ?? d.split, focus: matching?.focus ?? d.focus, exercise: e.name, isMainLift: e.isMainLift, addedWeight: e.addedWeight };
     });
 
   type Ex = { exerciseId: number; name: string; isMainLift: boolean; addedWeight: boolean; sets: { setNumber: number; weightKg: number; reps: number; isTopSet: boolean }[] };

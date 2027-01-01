@@ -71,10 +71,11 @@ function Switch({ data, today }: { data: Snapshot; today: string }) {
 function PowerliftingToday({ data }: { data: Snapshot }) {
   const today = useToday();
   const plan = useMemo(() => data.settings?.powerlifting ?? defaultPowerlifting(today), [data.settings?.powerlifting, today]);
-  const monday = today < plan.start ? plan.start : weekStart(today);
+  const monday = weekStart(today < plan.start ? plan.start : today);
   const views = useMemo(() => getPowerliftingViews(data,
     Array.from({ length: 7 }, (_, i) => addDays(monday, i)), plan), [data, plan, monday]);
-  return <TodayScreen key={views[0].date} today={today} views={views} meetDate={plan.meetDate ?? null} powerlifting
+  return <TodayScreen key={`${monday}:${plan.start}`} today={today} views={views} meetDate={plan.meetDate ?? null} powerlifting
+    initialWorkoutDate={today < plan.start ? views.find((view) => view.slots.length > 0)?.date ?? plan.start : today}
     programSwitch={<Switch data={data} today={today} />}
     planOverview={<PowerliftingOverview today={today} plan={plan} />} />;
 }
