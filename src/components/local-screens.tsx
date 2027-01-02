@@ -3,7 +3,7 @@
 /** The four tabs, each fed from the on-device data. */
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getServerState, getState, startStore, subscribe, sync } from "@/lib/local-store";
-import { getBodyweight, getDayViews, getPowerliftingViews, getPRs, getSessions, getStreak, programWeek, type Snapshot } from "@/lib/views";
+import { getBodyweight, getDayViews, getPowerliftingGoalProgress, getPowerliftingViews, getPRs, getSessions, getStreak, programWeek, type Snapshot } from "@/lib/views";
 import { addDays, localISODate, weekStart } from "@/lib/dates";
 import { TodayScreen } from "./today-screen";
 import { BodyScreen } from "./body-screen";
@@ -74,10 +74,11 @@ function PowerliftingToday({ data }: { data: Snapshot }) {
   const monday = weekStart(today < plan.start ? plan.start : today);
   const views = useMemo(() => getPowerliftingViews(data,
     Array.from({ length: 7 }, (_, i) => addDays(monday, i)), plan), [data, plan, monday]);
+  const progress = useMemo(() => getPowerliftingGoalProgress(data, plan, today), [data, plan, today]);
   return <TodayScreen key={`${monday}:${plan.start}`} today={today} views={views} meetDate={plan.meetDate ?? null} powerlifting
     initialWorkoutDate={today < plan.start ? views.find((view) => view.slots.length > 0)?.date ?? plan.start : today}
     programSwitch={<Switch data={data} today={today} />}
-    planOverview={<PowerliftingOverview today={today} plan={plan} />} />;
+    planOverview={<PowerliftingOverview today={today} plan={plan} progress={progress} />} />;
 }
 
 function Body({ data }: { data: Snapshot }) {

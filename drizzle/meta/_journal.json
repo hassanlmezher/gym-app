@@ -43,6 +43,13 @@
       "when": 1798816891763,
       "tag": "0005_adaptive_training_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798881158875,
+      "tag": "0006_single_leg_accessories",
+      "breakpoints": true
     }
   ]
 }

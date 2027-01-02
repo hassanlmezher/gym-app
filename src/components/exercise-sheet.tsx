@@ -433,7 +433,7 @@ export function ExerciseSheet({
               <div>
                 <div className="text-[12px] font-bold tracking-[0.12em] text-chalk-3 uppercase">Reps</div>
                 <div className={`text-[13px] font-medium ${repsHit ? "text-green" : "text-chalk-2"}`}>
-                  {target ? `Target ${target.reps} ${target.reps === 1 ? "rep" : "reps"}` : repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
+                  {target ? `Target ${target.reps} ${target.reps === 1 ? "rep" : "reps"}${slot.repsPerLeg ? " per leg" : ""}` : repsHit ? "Top of range" : `Target ${repRange(prescription)}`}
                 </div>
               </div>
               <div className="flex items-center gap-1">
@@ -451,6 +451,9 @@ export function ExerciseSheet({
             {actualMode && <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 text-[14px] text-chalk-2">
               <input type="checkbox" checked={hard} onChange={(e) => setHard(e.target.checked)} className="size-5 accent-red" /> Felt harder than planned
             </label>}
+            {slot.repsPerLeg && (
+              <p className="mt-2 text-[13px] text-chalk-2">Start with your weaker leg and match its reps on the other side. Log one set after both legs.</p>
+            )}
             <p className="mt-2 text-center text-[12px] text-chalk-3">
               Rest {fmtClock(prescription.restSec)} after this set{!slot.planned && " · stop 1 rep short"}
             </p>

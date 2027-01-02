@@ -9,6 +9,7 @@ import {
   type PowerliftingSettings, type Program,
 } from "@/lib/powerlifting";
 import { useToast } from "./toast";
+import type { getPowerliftingGoalProgress } from "@/lib/views";
 
 export function ProgramSwitch({
   active, today, savedPlan, available,
@@ -52,7 +53,7 @@ export function ProgramSwitch({
   );
 }
 
-export function PowerliftingOverview({ today, plan }: { today: string; plan: PowerliftingSettings }) {
+export function PowerliftingOverview({ today, plan, progress }: { today: string; plan: PowerliftingSettings; progress: ReturnType<typeof getPowerliftingGoalProgress> }) {
   const { phase, week, deload } = powerliftingDay(plan, today);
   const daysOut = plan.meetDate ? daysBetween(today, plan.meetDate) : null;
   const startsSearch = meetSearchDate(plan);
@@ -60,14 +61,19 @@ export function PowerliftingOverview({ today, plan }: { today: string; plan: Pow
   return (
     <section aria-label="Powerlifting block" className="mt-4 rounded-3xl bg-surface p-4">
       <h2 className="font-display text-[21px] font-bold uppercase">{phase === "Upcoming" ? "Starts " + longDate(plan.start) : `Week ${week} · ${deload ? "Deload" : phase}`}</h2>
-      <dl className="mt-2 grid grid-cols-3 gap-2">
-        {LIFTS.map(({ slug, label, goal }) => (
-          <div key={slug} className="rounded-xl bg-bg px-2 py-2">
-            <dt className="text-[12px] font-semibold text-chalk-2">{label} goal</dt>
-            <dd className="font-display text-[23px] leading-tight font-bold text-red-ink">{goal} kg</dd>
+      <dl aria-label="Progress toward main lift goals" className="mt-2 grid grid-cols-3 gap-2">
+        {progress.map(({ slug, label, goal, best }) => (
+          <div key={slug} className="min-w-0 rounded-xl bg-bg px-2 py-2">
+            <dt className="text-[12px] font-semibold text-chalk">{label}</dt>
+            <dd className="mt-0.5 text-[12px] font-semibold text-chalk-2 tnum"><span className="text-red-ink">{Math.round(best * 10) / 10}</span> / {goal} kg</dd>
+            <dd className="mt-1.5">
+              <progress aria-label={`${label} goal progress`} max={goal} value={Math.min(best, goal)} className="block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-red-ink [&::-moz-progress-bar]:bg-red-ink" />
+              <span className="mt-1 block text-[11px] font-semibold text-chalk-2 tnum">{Math.round(best / goal * 100)}%</span>
+            </dd>
           </div>
         ))}
       </dl>
+      <p className="mt-2 text-[12px] text-chalk-2">Best estimates from your starting maxes and logged sets of 1–5 reps.</p>
       <div className="mt-3 text-[13px] leading-snug text-chalk-2">
         {plan.meetDate && daysOut !== null && daysOut >= 0 ? (
           <p>Meet {longDate(plan.meetDate)}, {plan.meetDate.slice(0, 4)}. Your final three weeks follow this date.</p>
@@ -95,6 +101,7 @@ export function PowerliftingPlanSettings({ plan, today }: { plan: PowerliftingSe
       start: data.get("start"),
       meetDay: plan.meetDay,
       meetDate: data.get("meetDate") || null,
+      unilateralStartKg: plan.unilateralStartKg,
       maxes: Object.fromEntries(LIFTS.map(({ slug }) => [slug, Number(data.get(slug))])),
     });
     if (!next) {

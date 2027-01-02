@@ -382,7 +382,7 @@ function PlannedSets({ slot }: { slot: SlotView }) {
   slot.sets.forEach((set, i) => {
     const target = slot.targets?.[i];
     const weight = target?.weightKg;
-    const reps = `${target?.reps ?? repRange(set)} ${(target?.reps ?? set.repMax) === 1 ? "rep" : "reps"}`;
+    const reps = `${target?.reps ?? repRange(set)} ${(target?.reps ?? set.repMax) === 1 ? "rep" : "reps"}${slot.repsPerLeg ? " per leg" : ""}`;
     const percent = weight != null && slot.referenceMaxKg ? ` · ${percentOfMax(weight, slot.referenceMaxKg)}% of max` : "";
     const label = weight == null ? reps : `${reps} at ${fmtKg(weight)} kg${percent}`;
     const key = `${label}:${set.rpe}`;

@@ -8,7 +8,7 @@ import { RULES, type ExerciseSlot } from "./program-data";
 import { addDays, daysBetween, dowOf } from "./dates";
 import { e1rm, roundTo, suggest, type Suggestion, weightGrid } from "./progression";
 import { deloadMemo, deloadOn, type DeloadRange, type DeloadSettings } from "./deload";
-import { powerliftingDay, type PowerliftingSettings, type Program } from "./powerlifting";
+import { LIFTS, powerliftingDay, type PowerliftingSettings, type Program } from "./powerlifting";
 import { accessoryTarget, adjustment, roundMainLoad, trainingMax, trainingSessions, type TrainingTarget } from "./powerlifting-progress";
 
 export interface SetRow {
@@ -57,6 +57,7 @@ export interface SlotView {
     perHand: boolean;
   };
   note?: string;
+  repsPerLeg?: boolean;
   sets: ExerciseSlot["sets"];
   /** sets dropped this week because of deload */
   droppedSets: number;
@@ -203,7 +204,7 @@ export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: Powe
       const base = plan.maxes[slot.exercise as keyof typeof plan.maxes];
       const max = base === undefined ? undefined : trainingMax(base, sessions, slot.exercise === "bench-press");
       const mode = session.phase === "Meet day" ? "meet" : session.deload || session.phase === "Taper" || session.phase === "Opener practice" ? "recovery" : slot.sets[0].kind === "top" ? "primary" : "work";
-      const accessory = accessoryTarget(slot.exercise, slot.sets[0].repMin, slot.sets[0].repMax, sessions.at(-1));
+      const accessory = accessoryTarget(slot.exercise, slot.sets[0].repMin, slot.sets[0].repMax, sessions.at(-1), slot.repsPerLeg ? plan.unilateralStartKg : undefined);
       const targets = slot.sets.map((set, index): TrainingTarget => {
         const saved = logged.find((row) => row.setNumber === index + 1)?.trainingTarget;
         if (saved) return saved;
@@ -220,6 +221,7 @@ export function getPowerliftingViews(snap: Snapshot, dates: string[], plan: Powe
         slotIndex,
         exercise: { ...exercise, name: slot.name ?? exercise.name, notes: slot.note ?? exercise.notes },
         sets: slot.sets, droppedSets: 0,
+        repsPerLeg: slot.repsPerLeg,
         suggestion: { weights: targets.map((target) => target.weightKg), reason: "first" },
         targets, planned: true, referenceMaxKg: max, logged, previous,
       }];
@@ -280,6 +282,20 @@ export function getBodyweight(snap: Snapshot, limit = 400) {
 }
 
 /* ───────── history + PRs ───────── */
+
+export function getPowerliftingGoalProgress(snap: Snapshot, plan: PowerliftingSettings, today: string) {
+  const days = new Set(snap.programDays.filter((day) => day.program === "powerlifting").map((day) => day.id));
+  return LIFTS.map(({ slug, label, goal }) => {
+    const exerciseId = snap.exercises.find((exercise) => exercise.slug === slug)?.id;
+    let best = plan.maxes[slug];
+    for (const row of snap.setLogs) {
+      if (row.exerciseId === exerciseId && days.has(row.programDayId) && row.date <= today && row.reps >= 1 && row.reps <= 5) {
+        best = Math.max(best, e1rm(row.weightKg, row.reps));
+      }
+    }
+    return { slug, label, goal, best };
+  });
+}
 
 export function getSessions(snap: Snapshot, limit = 60, program?: Program) {
   const days = new Map(snap.programDays.map((d) => [d.id, d]));

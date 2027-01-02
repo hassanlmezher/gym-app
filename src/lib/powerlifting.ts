@@ -15,6 +15,7 @@ export interface PowerliftingSettings {
   maxes: Record<Lift, number>;
   meetDay: 4 | 5 | 6; // Legacy projected meet weekday
   meetDate?: string | null;
+  unilateralStartKg?: number;
 }
 
 export function defaultPowerlifting(today: string): PowerliftingSettings {
@@ -28,12 +29,13 @@ export function defaultPowerlifting(today: string): PowerliftingSettings {
 
 export function parsePowerlifting(value: unknown): PowerliftingSettings | null {
   if (!value || typeof value !== "object") return null;
-  const { start, maxes, meetDay, meetDate } = value as Partial<PowerliftingSettings>;
+  const { start, maxes, meetDay, meetDate, unilateralStartKg } = value as Partial<PowerliftingSettings>;
   if (!isISODate(start) || !/^20\d{2}-/.test(start) || addDays(start, 0) !== start) return null;
   if (!maxes || !LIFTS.every(({ slug }) => Number.isFinite(maxes[slug]) && maxes[slug] >= 20 && maxes[slug] <= 550)) return null;
   if (meetDay !== 4 && meetDay !== 5 && meetDay !== 6) return null;
   if (meetDate != null && (!isISODate(meetDate) || !/^20\d{2}-/.test(meetDate) || addDays(meetDate, 0) !== meetDate || meetDate < start)) return null;
-  return { start, maxes: { ...maxes }, meetDay, meetDate: meetDate ?? null };
+  if (unilateralStartKg !== undefined && (!Number.isFinite(unilateralStartKg) || unilateralStartKg < 2.5 || unilateralStartKg > 600)) return null;
+  return { start, maxes: { ...maxes }, meetDay, meetDate: meetDate ?? null, unilateralStartKg };
 }
 
 const firstFullWeek = (start: string) => dowOf(start) === 1 ? start : addDays(weekStart(start), 7);
@@ -90,16 +92,17 @@ function lift(exercise: Lift, sets: SetPrescription[], name = NAMES[exercise], n
 
 type Accessory = [slug: string, sets: number, repMin: number, repMax: number, rest: number];
 const ACCESSORIES: Record<number, Accessory[]> = {
-  1: [["seated-leg-curl", 3, 8, 12, 90], ["leg-press", 2, 8, 10, 120]],
+  1: [["single-leg-seated-leg-curl", 3, 8, 12, 90], ["single-leg-extension", 2, 8, 10, 120]],
   2: [["machine-row", 3, 8, 12, 120], ["lat-pulldown", 2, 8, 12, 120]],
   4: [["lat-pulldown", 3, 8, 12, 120], ["cable-pushdown", 3, 10, 15, 90]],
   5: [["machine-row", 2, 8, 12, 120]],
-  6: [["seated-leg-curl", 2, 8, 12, 90]],
+  6: [["single-leg-seated-leg-curl", 2, 8, 12, 90]],
 };
 
 function accessories(day: number, deload: boolean, specific: boolean): ExerciseSlot[] {
   return (ACCESSORIES[day] ?? []).map(([exercise, n, repMin, repMax, restSec]) => ({
     exercise,
+    repsPerLeg: exercise.startsWith("single-leg-"),
     sets: Array.from({ length: deload ? 1 : specific ? Math.max(1, n - 1) : n }, () => ({
       kind: "work", repMin, repMax, restSec, rpe: deload ? 5 : 7,
     })),

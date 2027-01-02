@@ -64,6 +64,7 @@ export interface ExerciseSlot {
   exercise: string; // slug
   name?: string;
   note?: string;
+  repsPerLeg?: boolean;
   sets: SetPrescription[];
 }
 
@@ -105,6 +106,8 @@ export const EXERCISES: ExerciseSeed[] = [
   { slug: "deadlift", name: "Deadlift", bodyPart: "lower", category: "hinge", pattern: "deadlift", isMainLift: true, notes: "Wedge in, push the floor away, lock out with the glutes. Controlled down." },
   { slug: "bulgarian-split-squat", name: "Bulgarian Split Squats", bodyPart: "lower", category: "squat", pattern: "split-squat", perHand: true },
   { slug: "leg-extension", name: "Leg Extensions", bodyPart: "lower", category: "squat", pattern: "leg-extension" },
+  { slug: "single-leg-seated-leg-curl", name: "Single-Leg Seated Leg Curl", bodyPart: "lower", category: "hinge", pattern: "seated-leg-curl" },
+  { slug: "single-leg-extension", name: "Single-Leg Extension", bodyPart: "lower", category: "squat", pattern: "leg-extension" },
   // Replaced by seated leg curls: kept so past sessions still show in History.
   { slug: "leg-curl", name: "Leg Curls", bodyPart: "lower", category: "hinge", pattern: "leg-curl" },
 ];

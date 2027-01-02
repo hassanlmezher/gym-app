@@ -63,15 +63,20 @@ export function trainingMax(initial: number, sessions: SetRow[][], bench: boolea
 }
 
 const ACCESSORY_START: Record<string, number> = {
-  "seated-leg-curl": 25, "machine-row": 40, "lat-pulldown": 75, "cable-pushdown": 15, "leg-press": 60,
+  "machine-row": 40, "lat-pulldown": 75, "cable-pushdown": 15,
 };
 
-export function accessoryTarget(slug: string, repMin: number, repMax: number, recent?: SetRow[]) {
-  const start = ACCESSORY_START[slug] ?? 20;
+export function accessoryTarget(slug: string, repMin: number, repMax: number, recent?: SetRow[], startingWeightKg?: number) {
+  const start = startingWeightKg ?? ACCESSORY_START[slug] ?? 20;
   if (!recent?.length) return { weightKg: start, reps: repMin };
   const last = recent[0].trainingTarget!;
   const factor = Math.min(...recent.map(adjustment));
   const reps = Math.max(repMin, Math.min(repMax, last.reps));
+  if (startingWeightKg !== undefined && recent.length >= last.setCount &&
+      recent.every((row) => row.weightKg > 0 && row.reps >= row.trainingTarget!.reps && !row.trainingTarget!.hard)) {
+    const weightKg = Math.min(...recent.map((row) => row.weightKg));
+    if (weightKg !== last.weightKg) return { weightKg, reps };
+  }
   if (factor < 1) return { weightKg: Math.max(2.5, roundTo(last.weightKg * factor)), reps };
   if (recent.length < last.setCount) return { weightKg: last.weightKg, reps };
   return reps < repMax ? { weightKg: last.weightKg, reps: reps + 1 } : { weightKg: Math.min(600, last.weightKg + 2.5), reps: repMin };
